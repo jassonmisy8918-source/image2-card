@@ -194,6 +194,8 @@ git clone https://github.com/jassonmisy8918-source/image2-card.git
 cd image2-card
 ```
 
+仓库已经提交三端本地开发 `.env` 文件，里面只有本地默认值和空密钥占位。真实微信、COS、支付、AI Provider 密钥需要在新电脑或部署环境里再填写。
+
 ### 2. 后端依赖
 
 如果新电脑没有 PHP 和 Composer，可以继续用 Docker：
@@ -339,4 +341,3 @@ miniapp/dist/build/mp-weixin
 - 小程序生成必须先有真实上传图。
 - AI 生成结果也需要复用 COS 存储能力。
 - COS 完成后，再接 AI Provider 会更顺。
-
