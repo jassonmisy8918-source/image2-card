@@ -1,0 +1,4 @@
+interface:
+  display_name: "Project Progress Report"
+  short_description: "Report task completion and progress after each project task."
+  default_prompt: "At the end of every task in this project, summarize completion percentage, completed work, verification, and remaining risks."

@@ -1,0 +1,123 @@
+{
+  "easycom": {
+    "autoscan": true,
+    "custom": {}
+  },
+  "pages": [
+    {
+      "path": "pages/auth/login/index",
+      "style": {
+        "navigationBarTitleText": "WeChat Login",
+        "navigationStyle": "custom"
+      }
+    },
+    {
+      "path": "pages/home/index",
+      "style": {
+        "navigationBarTitleText": "Home"
+      }
+    },
+    {
+      "path": "pages/image-types/list/index",
+      "style": {
+        "navigationBarTitleText": "Image Types"
+      }
+    },
+    {
+      "path": "pages/image-types/detail/index",
+      "style": {
+        "navigationBarTitleText": "Type Detail"
+      }
+    },
+    {
+      "path": "pages/generate/upload/index",
+      "style": {
+        "navigationBarTitleText": "Generate"
+      }
+    },
+    {
+      "path": "pages/generate/status/index",
+      "style": {
+        "navigationBarTitleText": "Task Status"
+      }
+    },
+    {
+      "path": "pages/history/index",
+      "style": {
+        "navigationBarTitleText": "History"
+      }
+    },
+    {
+      "path": "pages/profile/index",
+      "style": {
+        "navigationBarTitleText": "Profile"
+      }
+    },
+    {
+      "path": "pages/wallet/balance/index",
+      "style": {
+        "navigationBarTitleText": "Balance"
+      }
+    },
+    {
+      "path": "pages/wallet/diamond-records/index",
+      "style": {
+        "navigationBarTitleText": "Diamond Ledgers"
+      }
+    },
+    {
+      "path": "pages/orders/index",
+      "style": {
+        "navigationBarTitleText": "Orders"
+      }
+    },
+    {
+      "path": "pages/recharge-records/index",
+      "style": {
+        "navigationBarTitleText": "Recharge Records"
+      }
+    },
+    {
+      "path": "pages/rewards/ad/index",
+      "style": {
+        "navigationBarTitleText": "Ad Rewards"
+      }
+    },
+    {
+      "path": "pages/rewards/invite/index",
+      "style": {
+        "navigationBarTitleText": "Invite Rewards"
+      }
+    }
+  ],
+  "tabBar": {
+    "color": "#7F8692",
+    "selectedColor": "#1F7A6A",
+    "backgroundColor": "#FFFFFF",
+    "borderStyle": "black",
+    "list": [
+      {
+        "pagePath": "pages/home/index",
+        "text": "Home"
+      },
+      {
+        "pagePath": "pages/generate/upload/index",
+        "text": "Generate"
+      },
+      {
+        "pagePath": "pages/history/index",
+        "text": "History"
+      },
+      {
+        "pagePath": "pages/profile/index",
+        "text": "Mine"
+      }
+    ]
+  },
+  "globalStyle": {
+    "navigationBarTextStyle": "black",
+    "navigationBarTitleText": "Images2 Pro",
+    "navigationBarBackgroundColor": "#F7F8FC",
+    "backgroundColor": "#F4F6FB"
+  }
+}

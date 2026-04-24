@@ -1,0 +1,31 @@
+{
+  "name": "images2-pro-miniapp",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "uni-app + Vue 3 + TypeScript skeleton for Images2 Pro WeChat Mini Program.",
+  "scripts": {
+    "dev:h5": "uni",
+    "dev:mp-weixin": "uni -p mp-weixin",
+    "build:h5": "uni build",
+    "build:mp-weixin": "uni build -p mp-weixin",
+    "typecheck": "vue-tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "@dcloudio/uni-app": "3.0.0-alpha-5000820260420001",
+    "pinia": "^2.3.1",
+    "vue": "^3.5.13"
+  },
+  "devDependencies": {
+    "@dcloudio/types": "3.4.30",
+    "@dcloudio/uni-h5": "3.0.0-alpha-5000820260420001",
+    "@dcloudio/uni-mp-weixin": "3.0.0-alpha-5000820260420001",
+    "@dcloudio/vite-plugin-uni": "3.0.0-alpha-5000820260420001",
+    "@types/node": "^20.17.30",
+    "@types/wechat-miniprogram": "^3.4.8",
+    "sass": "^1.85.1",
+    "typescript": "^5.8.3",
+    "vite": "5.2.8",
+    "vue-tsc": "^2.2.8"
+  }
+}

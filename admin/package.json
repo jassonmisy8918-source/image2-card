@@ -1,0 +1,28 @@
+{
+  "name": "images2-pro-admin",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "React + Ant Design admin shell for Images2 Pro.",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -b && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc -b"
+  },
+  "dependencies": {
+    "antd": "^5.24.8",
+    "axios": "^1.9.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "react-router-dom": "^6.30.1"
+  },
+  "devDependencies": {
+    "@types/react": "^18.3.20",
+    "@types/react-dom": "^18.3.7",
+    "@types/node": "^20.17.30",
+    "@vitejs/plugin-react": "^4.4.1",
+    "typescript": "^5.8.3",
+    "vite": "^5.4.17"
+  }
+}

@@ -1,0 +1,1126 @@
+{
+  "fileName": "AI Image MiniApp UI Structure",
+  "version": "1.0.0",
+  "canvas": {
+    "name": "AI Image MiniApp",
+    "width": 1440,
+    "height": 2400,
+    "background": "#F7F8FA"
+  },
+  "tokens": {
+    "colors": {
+      "primary_500": "#6C5CE7",
+      "primary_400": "#A29BFE",
+      "gradient_primary": [
+        "#6C5CE7",
+        "#A29BFE"
+      ],
+      "text_primary": "#333333",
+      "text_secondary": "#666666",
+      "text_light": "#999999",
+      "background": "#F7F8FA",
+      "card": "#FFFFFF",
+      "success": "#22C55E",
+      "error": "#EF4444",
+      "warning": "#F59E0B"
+    },
+    "typography": {
+      "h1": {
+        "fontFamily": "PingFang SC",
+        "fontSize": 24,
+        "fontWeight": "Bold",
+        "lineHeight": 32
+      },
+      "h2": {
+        "fontFamily": "PingFang SC",
+        "fontSize": 20,
+        "fontWeight": "Semibold",
+        "lineHeight": 28
+      },
+      "h3": {
+        "fontFamily": "PingFang SC",
+        "fontSize": 18,
+        "fontWeight": "Medium",
+        "lineHeight": 26
+      },
+      "body": {
+        "fontFamily": "PingFang SC",
+        "fontSize": 14,
+        "fontWeight": "Regular",
+        "lineHeight": 22
+      },
+      "caption": {
+        "fontFamily": "PingFang SC",
+        "fontSize": 12,
+        "fontWeight": "Regular",
+        "lineHeight": 18
+      }
+    },
+    "spacing": [
+      4,
+      8,
+      12,
+      16,
+      20,
+      24,
+      32
+    ],
+    "radius": {
+      "card": 16,
+      "button": 12,
+      "input": 10,
+      "tag": 8
+    },
+    "shadow": {
+      "soft": {
+        "x": 0,
+        "y": 4,
+        "blur": 20,
+        "spread": 0,
+        "color": "rgba(0,0,0,0.05)"
+      }
+    }
+  },
+  "components": [
+    {
+      "name": "Button / Primary",
+      "type": "COMPONENT",
+      "size": {
+        "width": 343,
+        "height": 44
+      },
+      "style": {
+        "background": "gradient_primary",
+        "radius": 12,
+        "textColor": "#FFFFFF",
+        "font": "body"
+      },
+      "children": [
+        {
+          "type": "TEXT",
+          "name": "Button Text",
+          "text": "立即生成",
+          "align": "center"
+        }
+      ]
+    },
+    {
+      "name": "Button / Secondary",
+      "type": "COMPONENT",
+      "size": {
+        "width": 343,
+        "height": 44
+      },
+      "style": {
+        "background": "#FFFFFF",
+        "border": {
+          "color": "#6C5CE7",
+          "width": 1
+        },
+        "radius": 12,
+        "textColor": "#6C5CE7",
+        "font": "body"
+      }
+    },
+    {
+      "name": "Card / Base",
+      "type": "COMPONENT",
+      "size": {
+        "width": 343,
+        "height": 120
+      },
+      "style": {
+        "background": "#FFFFFF",
+        "radius": 16,
+        "padding": 16,
+        "shadow": "soft"
+      }
+    },
+    {
+      "name": "Image Template Card",
+      "type": "COMPONENT",
+      "size": {
+        "width": 160,
+        "height": 214
+      },
+      "style": {
+        "background": "#FFFFFF",
+        "radius": 16,
+        "shadow": "soft",
+        "overflow": "hidden"
+      },
+      "children": [
+        {
+          "type": "RECTANGLE",
+          "name": "Preview Image",
+          "size": {
+            "width": 160,
+            "height": 140
+          },
+          "fill": "#EDEBFF"
+        },
+        {
+          "type": "TEXT",
+          "name": "Title",
+          "text": "动漫头像",
+          "position": {
+            "x": 12,
+            "y": 152
+          }
+        },
+        {
+          "type": "TEXT",
+          "name": "Price",
+          "text": "💎 20",
+          "position": {
+            "x": 12,
+            "y": 180
+          },
+          "color": "#6C5CE7"
+        }
+      ]
+    },
+    {
+      "name": "Bottom Tab Bar",
+      "type": "COMPONENT",
+      "size": {
+        "width": 375,
+        "height": 72
+      },
+      "style": {
+        "background": "#FFFFFF",
+        "shadow": "soft"
+      },
+      "tabs": [
+        "首页",
+        "分类",
+        "创作",
+        "任务",
+        "我的"
+      ]
+    }
+  ],
+  "pages": [
+    {
+      "name": "Home 首页",
+      "type": "FRAME",
+      "size": {
+        "width": 375,
+        "height": 812
+      },
+      "position": {
+        "x": 40,
+        "y": 40
+      },
+      "layout": {
+        "direction": "VERTICAL",
+        "padding": 16,
+        "gap": 16
+      },
+      "children": [
+        {
+          "name": "Header",
+          "type": "FRAME",
+          "size": {
+            "width": 343,
+            "height": 48
+          },
+          "layout": {
+            "direction": "HORIZONTAL",
+            "justify": "SPACE_BETWEEN",
+            "align": "CENTER"
+          },
+          "children": [
+            {
+              "type": "TEXT",
+              "name": "Title",
+              "text": "AI绘图",
+              "style": "h1"
+            },
+            {
+              "type": "TEXT",
+              "name": "Diamond Balance",
+              "text": "💎 1280",
+              "style": "body"
+            }
+          ]
+        },
+        {
+          "name": "Hero Banner",
+          "type": "FRAME",
+          "size": {
+            "width": 343,
+            "height": 150
+          },
+          "style": {
+            "background": "gradient_primary",
+            "radius": 20
+          },
+          "children": [
+            {
+              "type": "TEXT",
+              "name": "Banner Title",
+              "text": "一键生成专属头像",
+              "position": {
+                "x": 20,
+                "y": 24
+              },
+              "color": "#FFFFFF",
+              "style": "h2"
+            },
+            {
+              "type": "TEXT",
+              "name": "Banner Subtitle",
+              "text": "上传照片，选择模板，快速出图",
+              "position": {
+                "x": 20,
+                "y": 60
+              },
+              "color": "#FFFFFF",
+              "style": "body"
+            },
+            {
+              "type": "INSTANCE",
+              "component": "Button / Secondary",
+              "name": "Start Button",
+              "size": {
+                "width": 120,
+                "height": 36
+              },
+              "position": {
+                "x": 20,
+                "y": 96
+              },
+              "text": "开始创作"
+            }
+          ]
+        },
+        {
+          "name": "Category Icons",
+          "type": "FRAME",
+          "size": {
+            "width": 343,
+            "height": 92
+          },
+          "layout": {
+            "direction": "HORIZONTAL",
+            "gap": 12
+          },
+          "children": [
+            {
+              "type": "CATEGORY_ICON",
+              "text": "头像"
+            },
+            {
+              "type": "CATEGORY_ICON",
+              "text": "写真"
+            },
+            {
+              "type": "CATEGORY_ICON",
+              "text": "证件照"
+            },
+            {
+              "type": "CATEGORY_ICON",
+              "text": "国风"
+            }
+          ]
+        },
+        {
+          "name": "Hot Templates",
+          "type": "FRAME",
+          "size": {
+            "width": 343,
+            "height": 470
+          },
+          "layout": {
+            "direction": "VERTICAL",
+            "gap": 12
+          },
+          "children": [
+            {
+              "type": "TEXT",
+              "name": "Section Title",
+              "text": "热门推荐",
+              "style": "h3"
+            },
+            {
+              "type": "FRAME",
+              "name": "Template Grid",
+              "layout": {
+                "direction": "GRID",
+                "columns": 2,
+                "gap": 12
+              },
+              "children": [
+                {
+                  "type": "INSTANCE",
+                  "component": "Image Template Card",
+                  "name": "Template 1"
+                },
+                {
+                  "type": "INSTANCE",
+                  "component": "Image Template Card",
+                  "name": "Template 2"
+                },
+                {
+                  "type": "INSTANCE",
+                  "component": "Image Template Card",
+                  "name": "Template 3"
+                },
+                {
+                  "type": "INSTANCE",
+                  "component": "Image Template Card",
+                  "name": "Template 4"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "INSTANCE",
+          "component": "Bottom Tab Bar",
+          "name": "TabBar"
+        }
+      ]
+    },
+    {
+      "name": "Category 分类",
+      "type": "FRAME",
+      "size": {
+        "width": 375,
+        "height": 812
+      },
+      "position": {
+        "x": 455,
+        "y": 40
+      },
+      "layout": {
+        "direction": "HORIZONTAL"
+      },
+      "children": [
+        {
+          "name": "Sidebar",
+          "type": "FRAME",
+          "size": {
+            "width": 88,
+            "height": 740
+          },
+          "style": {
+            "background": "#FFFFFF"
+          },
+          "children": [
+            {
+              "type": "TEXT",
+              "text": "头像",
+              "selected": true
+            },
+            {
+              "type": "TEXT",
+              "text": "写真"
+            },
+            {
+              "type": "TEXT",
+              "text": "证件照"
+            },
+            {
+              "type": "TEXT",
+              "text": "国风"
+            }
+          ]
+        },
+        {
+          "name": "Template Content",
+          "type": "FRAME",
+          "size": {
+            "width": 287,
+            "height": 740
+          },
+          "layout": {
+            "direction": "GRID",
+            "columns": 2,
+            "gap": 12,
+            "padding": 12
+          },
+          "children": [
+            {
+              "type": "INSTANCE",
+              "component": "Image Template Card"
+            },
+            {
+              "type": "INSTANCE",
+              "component": "Image Template Card"
+            },
+            {
+              "type": "INSTANCE",
+              "component": "Image Template Card"
+            },
+            {
+              "type": "INSTANCE",
+              "component": "Image Template Card"
+            },
+            {
+              "type": "INSTANCE",
+              "component": "Image Template Card"
+            },
+            {
+              "type": "INSTANCE",
+              "component": "Image Template Card"
+            }
+          ]
+        },
+        {
+          "type": "INSTANCE",
+          "component": "Bottom Tab Bar",
+          "name": "TabBar",
+          "position": {
+            "x": 0,
+            "y": 740
+          }
+        }
+      ]
+    },
+    {
+      "name": "Create 创作",
+      "type": "FRAME",
+      "size": {
+        "width": 375,
+        "height": 812
+      },
+      "position": {
+        "x": 870,
+        "y": 40
+      },
+      "layout": {
+        "direction": "VERTICAL",
+        "padding": 16,
+        "gap": 16
+      },
+      "children": [
+        {
+          "type": "TEXT",
+          "name": "Title",
+          "text": "开始创作",
+          "style": "h1"
+        },
+        {
+          "name": "Upload Box",
+          "type": "FRAME",
+          "size": {
+            "width": 343,
+            "height": 220
+          },
+          "style": {
+            "background": "#FFFFFF",
+            "radius": 20,
+            "border": {
+              "color": "#EEEEEE",
+              "width": 1
+            }
+          },
+          "children": [
+            {
+              "type": "TEXT",
+              "text": "+",
+              "position": {
+                "x": 160,
+                "y": 80
+              },
+              "style": "h1",
+              "color": "#6C5CE7"
+            },
+            {
+              "type": "TEXT",
+              "text": "上传原图",
+              "position": {
+                "x": 145,
+                "y": 124
+              },
+              "style": "body",
+              "color": "#999999"
+            }
+          ]
+        },
+        {
+          "type": "INSTANCE",
+          "component": "Card / Base",
+          "name": "Selected Template Card",
+          "content": "当前模板：动漫头像"
+        },
+        {
+          "name": "Generate Count",
+          "type": "FRAME",
+          "size": {
+            "width": 343,
+            "height": 56
+          },
+          "layout": {
+            "direction": "HORIZONTAL",
+            "gap": 12
+          },
+          "children": [
+            {
+              "type": "TAG",
+              "text": "1张"
+            },
+            {
+              "type": "TAG",
+              "text": "2张"
+            },
+            {
+              "type": "TAG",
+              "text": "4张"
+            }
+          ]
+        },
+        {
+          "type": "TEXT",
+          "text": "本次生成需要 💎 20",
+          "style": "body",
+          "color": "#6C5CE7"
+        },
+        {
+          "type": "INSTANCE",
+          "component": "Button / Primary",
+          "name": "Generate Button",
+          "position": {
+            "x": 16,
+            "y": 680
+          },
+          "text": "立即生成"
+        }
+      ]
+    },
+    {
+      "name": "Result 结果",
+      "type": "FRAME",
+      "size": {
+        "width": 375,
+        "height": 812
+      },
+      "position": {
+        "x": 40,
+        "y": 920
+      },
+      "layout": {
+        "direction": "VERTICAL",
+        "padding": 16,
+        "gap": 16
+      },
+      "children": [
+        {
+          "type": "TEXT",
+          "text": "生成完成",
+          "style": "h1"
+        },
+        {
+          "name": "Result Grid",
+          "type": "FRAME",
+          "size": {
+            "width": 343,
+            "height": 520
+          },
+          "layout": {
+            "direction": "GRID",
+            "columns": 2,
+            "gap": 12
+          },
+          "children": [
+            {
+              "type": "RECTANGLE",
+              "name": "Generated Image 1",
+              "size": {
+                "width": 165,
+                "height": 240
+              },
+              "fill": "#EDEBFF",
+              "radius": 16
+            },
+            {
+              "type": "RECTANGLE",
+              "name": "Generated Image 2",
+              "size": {
+                "width": 165,
+                "height": 240
+              },
+              "fill": "#F3EDFF",
+              "radius": 16
+            }
+          ]
+        },
+        {
+          "type": "INSTANCE",
+          "component": "Button / Primary",
+          "text": "保存图片"
+        },
+        {
+          "type": "INSTANCE",
+          "component": "Button / Secondary",
+          "text": "再次生成"
+        }
+      ]
+    },
+    {
+      "name": "Profile 我的",
+      "type": "FRAME",
+      "size": {
+        "width": 375,
+        "height": 812
+      },
+      "position": {
+        "x": 455,
+        "y": 920
+      },
+      "layout": {
+        "direction": "VERTICAL",
+        "padding": 16,
+        "gap": 16
+      },
+      "children": [
+        {
+          "name": "User Header",
+          "type": "FRAME",
+          "size": {
+            "width": 343,
+            "height": 96
+          },
+          "children": [
+            {
+              "type": "ELLIPSE",
+              "name": "Avatar",
+              "size": {
+                "width": 64,
+                "height": 64
+              },
+              "fill": "#EDEBFF"
+            },
+            {
+              "type": "TEXT",
+              "text": "微信用户",
+              "position": {
+                "x": 80,
+                "y": 20
+              },
+              "style": "h3"
+            },
+            {
+              "type": "TEXT",
+              "text": "ID: 10086",
+              "position": {
+                "x": 80,
+                "y": 48
+              },
+              "style": "caption",
+              "color": "#999999"
+            }
+          ]
+        },
+        {
+          "name": "Diamond Card",
+          "type": "FRAME",
+          "size": {
+            "width": 343,
+            "height": 120
+          },
+          "style": {
+            "background": "gradient_primary",
+            "radius": 20
+          },
+          "children": [
+            {
+              "type": "TEXT",
+              "text": "我的钻石",
+              "position": {
+                "x": 20,
+                "y": 24
+              },
+              "color": "#FFFFFF",
+              "style": "body"
+            },
+            {
+              "type": "TEXT",
+              "text": "1280",
+              "position": {
+                "x": 20,
+                "y": 54
+              },
+              "color": "#FFFFFF",
+              "style": "h1"
+            }
+          ]
+        },
+        {
+          "name": "Menu List",
+          "type": "FRAME",
+          "size": {
+            "width": 343,
+            "height": 280
+          },
+          "style": {
+            "background": "#FFFFFF",
+            "radius": 16
+          },
+          "children": [
+            {
+              "type": "MENU_ITEM",
+              "text": "生成记录"
+            },
+            {
+              "type": "MENU_ITEM",
+              "text": "订单记录"
+            },
+            {
+              "type": "MENU_ITEM",
+              "text": "广告奖励"
+            },
+            {
+              "type": "MENU_ITEM",
+              "text": "邀请好友"
+            },
+            {
+              "type": "MENU_ITEM",
+              "text": "钻石流水"
+            }
+          ]
+        },
+        {
+          "type": "INSTANCE",
+          "component": "Bottom Tab Bar",
+          "name": "TabBar"
+        }
+      ]
+    },
+    {
+      "name": "Recharge 充值",
+      "type": "FRAME",
+      "size": {
+        "width": 375,
+        "height": 812
+      },
+      "position": {
+        "x": 870,
+        "y": 920
+      },
+      "layout": {
+        "direction": "VERTICAL",
+        "padding": 16,
+        "gap": 16
+      },
+      "children": [
+        {
+          "type": "TEXT",
+          "text": "充值钻石",
+          "style": "h1"
+        },
+        {
+          "type": "INSTANCE",
+          "component": "Card / Base",
+          "name": "Balance Card",
+          "content": "当前余额：1280 钻石"
+        },
+        {
+          "name": "Package Grid",
+          "type": "FRAME",
+          "size": {
+            "width": 343,
+            "height": 260
+          },
+          "layout": {
+            "direction": "GRID",
+            "columns": 2,
+            "gap": 12
+          },
+          "children": [
+            {
+              "type": "PACKAGE_CARD",
+              "diamonds": 100,
+              "price": "¥6"
+            },
+            {
+              "type": "PACKAGE_CARD",
+              "diamonds": 300,
+              "price": "¥18"
+            },
+            {
+              "type": "PACKAGE_CARD",
+              "diamonds": 680,
+              "price": "¥38"
+            },
+            {
+              "type": "PACKAGE_CARD",
+              "diamonds": 1280,
+              "price": "¥68"
+            }
+          ]
+        },
+        {
+          "type": "INSTANCE",
+          "component": "Button / Primary",
+          "text": "微信支付"
+        }
+      ]
+    },
+    {
+      "name": "Invite 邀请",
+      "type": "FRAME",
+      "size": {
+        "width": 375,
+        "height": 812
+      },
+      "position": {
+        "x": 40,
+        "y": 1800
+      },
+      "layout": {
+        "direction": "VERTICAL",
+        "padding": 16,
+        "gap": 16
+      },
+      "children": [
+        {
+          "type": "TEXT",
+          "text": "邀请好友",
+          "style": "h1"
+        },
+        {
+          "type": "FRAME",
+          "name": "Invite Banner",
+          "size": {
+            "width": 343,
+            "height": 160
+          },
+          "style": {
+            "background": "gradient_primary",
+            "radius": 20
+          }
+        },
+        {
+          "type": "INSTANCE",
+          "component": "Card / Base",
+          "name": "Invite Code",
+          "content": "邀请码：AIXH88"
+        },
+        {
+          "type": "INSTANCE",
+          "component": "Button / Primary",
+          "text": "复制邀请码"
+        },
+        {
+          "type": "INSTANCE",
+          "component": "Card / Base",
+          "name": "Reward Rules",
+          "content": "好友注册成功，你获得钻石奖励"
+        }
+      ]
+    },
+    {
+      "name": "Wallet 钻石流水",
+      "type": "FRAME",
+      "size": {
+        "width": 375,
+        "height": 812
+      },
+      "position": {
+        "x": 455,
+        "y": 1800
+      },
+      "layout": {
+        "direction": "VERTICAL",
+        "padding": 16,
+        "gap": 12
+      },
+      "children": [
+        {
+          "type": "TEXT",
+          "text": "钻石流水",
+          "style": "h1"
+        },
+        {
+          "type": "LEDGER_ITEM",
+          "title": "AI生成消耗",
+          "amount": "-20",
+          "color": "#EF4444",
+          "time": "2026-04-24 12:30"
+        },
+        {
+          "type": "LEDGER_ITEM",
+          "title": "充值到账",
+          "amount": "+680",
+          "color": "#22C55E",
+          "time": "2026-04-24 11:20"
+        },
+        {
+          "type": "LEDGER_ITEM",
+          "title": "广告奖励",
+          "amount": "+20",
+          "color": "#22C55E",
+          "time": "2026-04-24 10:00"
+        }
+      ]
+    },
+    {
+      "name": "Admin Dashboard 后台首页",
+      "type": "FRAME",
+      "size": {
+        "width": 1440,
+        "height": 900
+      },
+      "position": {
+        "x": 870,
+        "y": 1800
+      },
+      "layout": {
+        "direction": "HORIZONTAL"
+      },
+      "children": [
+        {
+          "name": "Sidebar",
+          "type": "FRAME",
+          "size": {
+            "width": 220,
+            "height": 900
+          },
+          "style": {
+            "background": "#111827"
+          },
+          "children": [
+            {
+              "type": "TEXT",
+              "text": "AI绘图后台",
+              "color": "#FFFFFF"
+            },
+            {
+              "type": "MENU_ITEM",
+              "text": "控制台"
+            },
+            {
+              "type": "MENU_ITEM",
+              "text": "分类管理"
+            },
+            {
+              "type": "MENU_ITEM",
+              "text": "图片类型"
+            },
+            {
+              "type": "MENU_ITEM",
+              "text": "AI Provider"
+            },
+            {
+              "type": "MENU_ITEM",
+              "text": "COS配置"
+            },
+            {
+              "type": "MENU_ITEM",
+              "text": "微信支付"
+            },
+            {
+              "type": "MENU_ITEM",
+              "text": "订单管理"
+            },
+            {
+              "type": "MENU_ITEM",
+              "text": "用户管理"
+            }
+          ]
+        },
+        {
+          "name": "Main Content",
+          "type": "FRAME",
+          "size": {
+            "width": 1220,
+            "height": 900
+          },
+          "style": {
+            "background": "#F7F8FA"
+          },
+          "layout": {
+            "direction": "VERTICAL",
+            "padding": 24,
+            "gap": 24
+          },
+          "children": [
+            {
+              "type": "TEXT",
+              "text": "控制台",
+              "style": "h1"
+            },
+            {
+              "name": "Stats Cards",
+              "type": "FRAME",
+              "layout": {
+                "direction": "HORIZONTAL",
+                "gap": 16
+              },
+              "children": [
+                {
+                  "type": "STAT_CARD",
+                  "title": "今日订单",
+                  "value": "128"
+                },
+                {
+                  "type": "STAT_CARD",
+                  "title": "生成任务",
+                  "value": "986"
+                },
+                {
+                  "type": "STAT_CARD",
+                  "title": "新增用户",
+                  "value": "56"
+                },
+                {
+                  "type": "STAT_CARD",
+                  "title": "收入",
+                  "value": "¥12,860"
+                }
+              ]
+            },
+            {
+              "name": "Config Table",
+              "type": "TABLE",
+              "columns": [
+                "模块",
+                "状态",
+                "更新时间",
+                "操作"
+              ],
+              "rows": [
+                [
+                  "AI Provider",
+                  "已启用",
+                  "2026-04-24",
+                  "编辑"
+                ],
+                [
+                  "腾讯云 COS",
+                  "已启用",
+                  "2026-04-24",
+                  "编辑"
+                ],
+                [
+                  "微信支付",
+                  "已启用",
+                  "2026-04-24",
+                  "编辑"
+                ],
+                [
+                  "激励广告",
+                  "已启用",
+                  "2026-04-24",
+                  "编辑"
+                ]
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "notes": {
+    "usage": [
+      "该 JSON 是 Figma UI 结构稿，不是 Figma 官方 .fig 文件。",
+      "可用于自定义 Figma Plugin、Builder.io、Locofy、低代码转换器或作为页面搭建蓝图。",
+      "移动端尺寸统一为 375x812，开发时可按 1px = 2rpx 映射到 uni-app。",
+      "后台页面按 React + Ant Design 1440x900 管理端布局设计。"
+    ],
+    "nextStep": "如需真正自动创建 Figma Frame，可基于该 JSON 编写 Figma Plugin 脚本。"
+  }
+}

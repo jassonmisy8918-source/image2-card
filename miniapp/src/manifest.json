@@ -1,0 +1,17 @@
+{
+  "name": "Images2 Pro",
+  "appid": "",
+  "description": "WeChat mini program skeleton for AI image generation. It only talks to backend APIs for auth, generation, payment, and rewards.",
+  "versionName": "0.1.0",
+  "versionCode": "100",
+  "transformPx": false,
+  "mp-weixin": {
+    "appid": "",
+    "setting": {
+      "urlCheck": false,
+      "es6": true,
+      "minified": true
+    },
+    "usingComponents": true
+  }
+}

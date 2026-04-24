@@ -1,0 +1,78 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Http\Controllers\Admin\AdminAuthController;
+use App\Http\Controllers\Admin\AdminCatalogController;
+use App\Http\Controllers\Admin\AdminConfigController;
+use App\Http\Controllers\Admin\AdminLedgerController;
+use App\Http\Controllers\Admin\AdminOperationController;
+use App\Http\Controllers\Admin\AdminOrderController;
+use App\Http\Controllers\Admin\AdminRewardRuleController;
+use App\Http\Controllers\Admin\AdminUserController;
+use App\Http\Controllers\Miniapp\AdRewardController;
+use App\Http\Controllers\Miniapp\CatalogController;
+use App\Http\Controllers\Miniapp\GenerationController;
+use App\Http\Controllers\Miniapp\InviteController;
+use App\Http\Controllers\Miniapp\MeController;
+use App\Http\Controllers\Miniapp\RechargeController;
+use App\Http\Controllers\Miniapp\UploadController;
+use App\Http\Controllers\Miniapp\WechatLoginController;
+use Illuminate\Support\Facades\Route;
+
+Route::prefix('api')->group(static function (): void {
+    Route::post('wechat/login', [WechatLoginController::class, 'login']);
+
+    Route::get('categories/tree', [CatalogController::class, 'categoryTree']);
+    Route::get('image-types', [CatalogController::class, 'imageTypes']);
+    Route::get('image-types/{imageType}', [CatalogController::class, 'imageType']);
+
+    Route::middleware('user.auth')->group(static function (): void {
+        Route::post('uploads', [UploadController::class, 'store']);
+        Route::post('generations', [GenerationController::class, 'store']);
+        Route::get('generations/{generationTask}', [GenerationController::class, 'show']);
+
+        Route::get('me/balance', [MeController::class, 'balance']);
+        Route::get('me/diamond-ledgers', [MeController::class, 'diamondLedgers']);
+        Route::get('me/generations', [MeController::class, 'generations']);
+        Route::get('me/orders', [MeController::class, 'orders']);
+        Route::get('me/recharge-records', [MeController::class, 'rechargeRecords']);
+        Route::get('me/ad-reward-records', [MeController::class, 'adRewardRecords']);
+        Route::get('me/invite-reward-records', [MeController::class, 'inviteRewardRecords']);
+
+        Route::post('recharge/orders', [RechargeController::class, 'store']);
+        Route::post('ad-rewards/claim', [AdRewardController::class, 'claim']);
+        Route::get('invite/info', [InviteController::class, 'info']);
+    });
+});
+
+Route::prefix('admin')->group(static function (): void {
+    Route::post('login', [AdminAuthController::class, 'login']);
+
+    Route::middleware('admin.auth')->group(static function (): void {
+        Route::get('me', [AdminAuthController::class, 'me']);
+        Route::post('logout', [AdminAuthController::class, 'logout']);
+
+        Route::get('categories', [AdminCatalogController::class, 'categories']);
+        Route::post('categories', [AdminCatalogController::class, 'storeCategory']);
+        Route::put('categories/{category}', [AdminCatalogController::class, 'updateCategory']);
+
+        Route::get('image-types', [AdminCatalogController::class, 'imageTypes']);
+        Route::post('image-types', [AdminCatalogController::class, 'storeImageType']);
+        Route::put('image-types/{imageType}', [AdminCatalogController::class, 'updateImageType']);
+
+        Route::put('configs/ai-provider', [AdminConfigController::class, 'updateAiProvider']);
+        Route::put('configs/cos', [AdminConfigController::class, 'updateCos']);
+        Route::put('configs/wechat-pay', [AdminConfigController::class, 'updateWechatPay']);
+        Route::put('configs/wechat-ad', [AdminConfigController::class, 'updateWechatAd']);
+
+        Route::put('reward-rules/{type}', [AdminRewardRuleController::class, 'update']);
+
+        Route::get('orders', [AdminOrderController::class, 'index']);
+        Route::get('generation-tasks', [AdminOperationController::class, 'generationTasks']);
+        Route::get('reward-records', [AdminOperationController::class, 'rewardRecords']);
+        Route::get('ai-call-logs', [AdminOperationController::class, 'aiCallLogs']);
+        Route::get('diamond-ledgers', [AdminLedgerController::class, 'index']);
+        Route::get('users', [AdminUserController::class, 'index']);
+    });
+});

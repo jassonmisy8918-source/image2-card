@@ -1,0 +1,224 @@
+page {
+  background: $bg-page;
+  color: $text-body;
+  font-family: 'PingFang SC', 'Microsoft YaHei', sans-serif;
+}
+
+view,
+text,
+button,
+input,
+textarea,
+picker {
+  box-sizing: border-box;
+}
+
+.page {
+  min-height: 100vh;
+  padding: 32rpx;
+}
+
+.page-hero {
+  padding: 32rpx;
+  border-radius: 24rpx;
+  background: #1f7a6a;
+  color: #ffffff;
+  box-shadow: $shadow-soft;
+}
+
+.page-title {
+  font-size: 40rpx;
+  font-weight: 700;
+  color: inherit;
+}
+
+.page-subtitle {
+  margin-top: 12rpx;
+  font-size: 24rpx;
+  line-height: 1.6;
+  color: rgba(255, 255, 255, 0.82);
+}
+
+.section {
+  margin-top: 28rpx;
+}
+
+.section-title {
+  margin-bottom: 20rpx;
+  font-size: 30rpx;
+  font-weight: 700;
+  color: $text-title;
+}
+
+.section-subtitle {
+  margin-top: -8rpx;
+  margin-bottom: 20rpx;
+  font-size: 22rpx;
+  color: $text-muted;
+}
+
+.card {
+  padding: 24rpx;
+  border-radius: 16rpx;
+  background: $bg-card;
+  box-shadow: $shadow-soft;
+}
+
+.card + .card,
+.list-item + .list-item {
+  margin-top: 20rpx;
+}
+
+.grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20rpx;
+}
+
+.grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16rpx;
+}
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 16rpx;
+}
+
+.row-between {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16rpx;
+}
+
+.chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12rpx;
+}
+
+.chip {
+  padding: 8rpx 18rpx;
+  border-radius: 999rpx;
+  background: rgba(31, 122, 106, 0.1);
+  color: $brand-primary;
+  font-size: 22rpx;
+}
+
+.chip--muted {
+  background: #f1f3f8;
+  color: $text-muted;
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 72rpx;
+  height: 72rpx;
+  border-radius: 16rpx;
+  background: rgba(31, 122, 106, 0.12);
+  color: $brand-primary;
+  font-size: 28rpx;
+  font-weight: 700;
+}
+
+.title-sm {
+  font-size: 28rpx;
+  font-weight: 700;
+  color: $text-title;
+}
+
+.meta-text {
+  font-size: 22rpx;
+  line-height: 1.6;
+  color: $text-muted;
+}
+
+.value-text {
+  font-size: 34rpx;
+  font-weight: 700;
+  color: $text-title;
+}
+
+.status-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 8rpx 18rpx;
+  border-radius: 999rpx;
+  font-size: 22rpx;
+  font-weight: 600;
+}
+
+.status-pill--success {
+  background: rgba(0, 184, 148, 0.12);
+  color: $brand-accent;
+}
+
+.status-pill--warning {
+  background: rgba(255, 159, 28, 0.14);
+  color: $brand-warning;
+}
+
+.status-pill--danger {
+  background: rgba(255, 92, 114, 0.14);
+  color: $brand-danger;
+}
+
+.primary-button,
+.secondary-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 88rpx;
+  border-radius: 16rpx;
+  font-size: 28rpx;
+  font-weight: 700;
+}
+
+.primary-button {
+  background: #1f7a6a;
+  color: #ffffff;
+}
+
+.secondary-button {
+  background: #eef3ff;
+  color: $brand-primary;
+}
+
+.compact-button {
+  width: auto;
+  min-height: 56rpx;
+  padding: 0 24rpx;
+  font-size: 24rpx;
+}
+
+.field-label {
+  margin-bottom: 12rpx;
+  font-size: 24rpx;
+  font-weight: 600;
+  color: $text-title;
+}
+
+.field-box {
+  min-height: 88rpx;
+  padding: 22rpx 24rpx;
+  border: 2rpx solid $border-color;
+  border-radius: 16rpx;
+  background: #fbfcff;
+  font-size: 26rpx;
+  color: $text-body;
+}
+
+.empty-state {
+  padding: 40rpx 24rpx;
+  border: 2rpx dashed $border-color;
+  border-radius: 16rpx;
+  text-align: center;
+  color: $text-muted;
+  background: rgba(255, 255, 255, 0.8);
+}
