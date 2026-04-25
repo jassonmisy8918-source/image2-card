@@ -17,6 +17,7 @@ return [
             'private_key' => env('WECHAT_PAY_PRIVATE_KEY'),
             'platform_certificate_path' => env('WECHAT_PAY_PLATFORM_CERTIFICATE_PATH'),
             'notify_url' => env('WECHAT_PAY_NOTIFY_URL'),
+            'refund_notify_url' => env('WECHAT_PAY_REFUND_NOTIFY_URL'),
         ],
     ],
     'cos' => [

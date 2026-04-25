@@ -16,10 +16,12 @@ export function AiCallLogsPage(): JSX.Element {
   const [loading, setLoading] = useState(false);
   const [selected, setSelected] = useState<AdminAiCallLog | null>(null);
 
-  const load = async (nextPage = 1): Promise<void> => {
+  const getFilters = (): AdminListQuery => form.getFieldsValue();
+
+  const load = async (nextPage = 1, nextPageSize = page.per_page): Promise<void> => {
     setLoading(true);
     try {
-      setPage(await fetchAiCallLogs({ ...form.getFieldsValue(), page: nextPage }));
+      setPage(await fetchAiCallLogs({ ...getFilters(), page: nextPage, per_page: nextPageSize }));
     } catch (error) {
       message.error(getApiErrorMessage(error, '加载 AI 调用日志失败'));
     } finally {
@@ -30,6 +32,11 @@ export function AiCallLogsPage(): JSX.Element {
   useEffect(() => {
     void load();
   }, []);
+
+  const resetFilters = (): void => {
+    form.resetFields();
+    void load(1, page.per_page);
+  };
 
   return (
     <PageCard title="AI 调用日志" description="查看 Provider 请求、响应、耗时和错误信息。">
@@ -58,9 +65,12 @@ export function AiCallLogsPage(): JSX.Element {
           <Form.Item name="date_to" label="结束日期">
             <Input allowClear placeholder="YYYY-MM-DD" style={{ width: 140 }} />
           </Form.Item>
-          <Button type="primary" htmlType="submit">
-            查询
-          </Button>
+          <Space>
+            <Button type="primary" htmlType="submit">
+              查询
+            </Button>
+            <Button onClick={resetFilters}>重置</Button>
+          </Space>
         </Form>
 
         <Table
@@ -71,7 +81,8 @@ export function AiCallLogsPage(): JSX.Element {
             current: page.current_page,
             total: page.total,
             pageSize: page.per_page,
-            onChange: (nextPage) => void load(nextPage)
+            showSizeChanger: true,
+            onChange: (nextPage, nextPageSize) => void load(nextPage, nextPageSize)
           }}
           columns={[
             { title: 'ID', dataIndex: 'id', width: 90 },

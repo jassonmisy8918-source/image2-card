@@ -443,7 +443,8 @@ export function normalizeAdRewardProfile(input: AdRewardProfile): AdRewardProfil
     rewardDiamonds: readNumber(source.rewardDiamonds),
     dailyLimit: readNumber(source.dailyLimit),
     todayClaimed: readNumber(source.todayClaimed),
-    isEnabled: readBoolean(source.isEnabled, true)
+    isEnabled: readBoolean(source.isEnabled, true),
+    rules: readStringArray(source.rules)
   };
 }
 

@@ -10,6 +10,7 @@ use App\Http\Controllers\Admin\AdminOperationController;
 use App\Http\Controllers\Admin\AdminOrderController;
 use App\Http\Controllers\Admin\AdminRewardRuleController;
 use App\Http\Controllers\Admin\AdminUserController;
+use App\Http\Controllers\WechatPayNotifyController;
 use App\Http\Controllers\Miniapp\AdRewardController;
 use App\Http\Controllers\Miniapp\AppConfigController;
 use App\Http\Controllers\Miniapp\CatalogController;
@@ -19,12 +20,12 @@ use App\Http\Controllers\Miniapp\MeController;
 use App\Http\Controllers\Miniapp\RechargeController;
 use App\Http\Controllers\Miniapp\UploadController;
 use App\Http\Controllers\Miniapp\WechatLoginController;
-use App\Http\Controllers\Miniapp\WechatPayNotifyController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('api')->group(static function (): void {
     Route::post('wechat/login', [WechatLoginController::class, 'login']);
-    Route::post('wechat-pay/notify', WechatPayNotifyController::class);
+    Route::post('wechat-pay/notify', [WechatPayNotifyController::class, 'payment']);
+    Route::post('wechat-pay/refund-notify', [WechatPayNotifyController::class, 'refund']);
 
     Route::get('miniapp/config', [AppConfigController::class, 'show']);
     Route::get('categories/tree', [CatalogController::class, 'categoryTree']);
@@ -86,6 +87,7 @@ Route::prefix('admin')->group(static function (): void {
         Route::put('reward-rules/{type}', [AdminRewardRuleController::class, 'update']);
 
         Route::get('orders', [AdminOrderController::class, 'index']);
+        Route::get('orders/export', [AdminOrderController::class, 'export']);
         Route::get('orders/{paymentOrder}', [AdminOrderController::class, 'show']);
         Route::post('orders/{paymentOrder}/sync', [AdminOrderController::class, 'sync']);
         Route::post('orders/{paymentOrder}/close', [AdminOrderController::class, 'close']);
@@ -100,9 +102,12 @@ Route::prefix('admin')->group(static function (): void {
         Route::post('generation-tasks/{generationTask}/retry', [AdminOperationController::class, 'retryGenerationTask']);
         Route::post('generation-tasks/{generationTask}/refund', [AdminOperationController::class, 'refundGenerationTask']);
         Route::get('reward-records', [AdminOperationController::class, 'rewardRecords']);
+        Route::get('reward-records/export', [AdminOperationController::class, 'exportRewardRecords']);
         Route::get('ai-call-logs', [AdminOperationController::class, 'aiCallLogs']);
         Route::get('admin-operation-logs', [AdminOperationController::class, 'adminOperationLogs']);
+        Route::get('admin-operation-logs/export', [AdminOperationController::class, 'exportAdminOperationLogs']);
         Route::get('diamond-ledgers', [AdminLedgerController::class, 'index']);
+        Route::get('diamond-ledgers/export', [AdminLedgerController::class, 'export']);
         Route::get('users', [AdminUserController::class, 'index']);
         Route::get('users/{user}', [AdminUserController::class, 'show']);
         Route::post('users/{user}/diamonds/adjust', [AdminUserController::class, 'adjustDiamonds']);

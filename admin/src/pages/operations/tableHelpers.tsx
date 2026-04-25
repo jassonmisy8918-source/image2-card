@@ -1,4 +1,4 @@
-import { Tag, Typography } from 'antd';
+import { Space, Tag, Typography } from 'antd';
 
 import type { PaginatedData } from '@/types/api';
 
@@ -18,6 +18,67 @@ export function createEmptyPage<T>(): PaginatedData<T> {
     to: null,
     total: 0
   };
+}
+
+export function buildExportFileName(prefix: string): string {
+  const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
+  return `${prefix}-${stamp}.csv`;
+}
+
+export function downloadBlob(blob: Blob, fileName: string): void {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+
+  link.href = url;
+  link.download = fileName;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 0);
+}
+
+export function stringifyJson(value: unknown): string {
+  if (typeof value === 'string') {
+    try {
+      return JSON.stringify(JSON.parse(value), null, 2);
+    } catch {
+      return value;
+    }
+  }
+
+  try {
+    return JSON.stringify(value, null, 2) ?? String(value);
+  } catch {
+    return String(value);
+  }
+}
+
+export async function copyJsonToClipboard(value: unknown): Promise<void> {
+  const text = stringifyJson(value);
+
+  if (navigator.clipboard?.writeText) {
+    try {
+      await navigator.clipboard.writeText(text);
+      return;
+    } catch {
+      // Some browsers expose navigator.clipboard but reject it on non-HTTPS origins.
+    }
+  }
+
+  const textArea = document.createElement('textarea');
+  textArea.value = text;
+  textArea.style.position = 'fixed';
+  textArea.style.left = '-9999px';
+  document.body.appendChild(textArea);
+  textArea.focus();
+  textArea.select();
+
+  const copied = document.execCommand('copy');
+  textArea.remove();
+
+  if (!copied) {
+    throw new Error('复制失败');
+  }
 }
 
 const successStatuses = new Set(['paid', 'done', 'succeeded', 'granted', 'enabled', 'active', 'success']);
@@ -104,9 +165,30 @@ export function renderJsonPreview(value: unknown, emptyText = '-'): JSX.Element 
     return <Typography.Text type="secondary">{emptyText}</Typography.Text>;
   }
 
+  const text = stringifyJson(value);
+
   return (
-    <Typography.Paragraph style={{ maxWidth: 620, marginBottom: 0 }} ellipsis={{ rows: 6, expandable: true }}>
-      {typeof value === 'string' ? value : JSON.stringify(value, null, 2)}
+    <Typography.Paragraph
+      copyable={{ text }}
+      style={{
+        fontFamily: 'ui-monospace, SFMono-Regular, Consolas, monospace',
+        marginBottom: 0,
+        maxWidth: 720,
+        whiteSpace: 'pre-wrap',
+        wordBreak: 'break-word'
+      }}
+      ellipsis={{ rows: 8, expandable: true }}
+    >
+      {text}
     </Typography.Paragraph>
+  );
+}
+
+export function renderJsonBlock(title: string, value: unknown, emptyText = '暂无数据'): JSX.Element {
+  return (
+    <Space direction="vertical" size={6} style={{ width: '100%' }}>
+      <Typography.Text strong>{title}</Typography.Text>
+      {renderJsonPreview(value, emptyText)}
+    </Space>
   );
 }

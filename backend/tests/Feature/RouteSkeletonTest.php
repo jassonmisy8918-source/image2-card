@@ -13,6 +13,8 @@ class RouteSkeletonTest extends TestCase
     {
         $required = [
             'api/wechat/login',
+            'api/wechat-pay/notify',
+            'api/wechat-pay/refund-notify',
             'api/miniapp/config',
             'api/categories/tree',
             'api/image-types',
@@ -36,6 +38,7 @@ class RouteSkeletonTest extends TestCase
             'admin/configs/miniapp',
             'admin/reward-rules/{type}',
             'admin/orders',
+            'admin/orders/export',
             'admin/orders/{paymentOrder}',
             'admin/orders/{paymentOrder}/refund',
             'admin/recharge-packages',
@@ -45,8 +48,12 @@ class RouteSkeletonTest extends TestCase
             'admin/generation-tasks/{generationTask}/retry',
             'admin/generation-tasks/{generationTask}/refund',
             'admin/reward-records',
+            'admin/reward-records/export',
             'admin/ai-call-logs',
+            'admin/admin-operation-logs',
+            'admin/admin-operation-logs/export',
             'admin/diamond-ledgers',
+            'admin/diamond-ledgers/export',
             'admin/users',
         ];
 

@@ -28,7 +28,6 @@
         <text class="status-pill status-pill--success">已邀请 {{ inviteCount }} 人</text>
       </view>
       <text v-for="rule in inviteRules" :key="rule" class="meta-text">{{ rule }}</text>
-      <text v-if="!inviteRules.length" class="meta-text">后端暂未返回邀请奖励规则。</text>
     </view>
 
     <view class="section stack">
@@ -74,11 +73,21 @@ const inviteCode = computed(() => inviteInfo.value.inviteCode || '-');
 const hasInviteCode = computed(() => Boolean(inviteInfo.value.inviteCode));
 const inviteCount = computed(() => inviteInfo.value.inviteCount ?? 0);
 const inviteRules = computed(() => {
-  if (inviteInfo.value.rules?.length) {
-    return inviteInfo.value.rules;
+  const backendRules = inviteInfo.value.rules?.filter((rule) => rule.trim().length > 0) ?? [];
+  if (backendRules.length) {
+    return backendRules;
   }
 
-  return [];
+  const rules = [
+    '邀请关系、有效好友和奖励发放以后端记录为准。'
+  ];
+  if (inviteInfo.value.rewardDiamonds && inviteInfo.value.rewardDiamonds > 0) {
+    rules.push(`每位有效好友奖励 ${inviteInfo.value.rewardDiamonds} ${configStore.diamondUnit}，实际到账以后端记录为准。`);
+  } else {
+    rules.push('奖励数量以后端 profile 配置为准，页面不预设固定奖励。');
+  }
+
+  return rules;
 });
 
 onMounted(async () => {

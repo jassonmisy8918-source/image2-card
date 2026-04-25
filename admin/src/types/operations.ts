@@ -2,6 +2,7 @@ import type { JsonValue } from './api';
 
 export interface AdminListQuery {
   page?: number;
+  per_page?: number;
   keyword?: string;
   status?: string;
   type?: string;
@@ -10,6 +11,8 @@ export interface AdminListQuery {
   package_id?: string | number;
   image_type_id?: string | number;
   source_type?: string;
+  target_type?: string;
+  target_id?: string | number;
   provider_id?: string | number;
   date_from?: string;
   date_to?: string;

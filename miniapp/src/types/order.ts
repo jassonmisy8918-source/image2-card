@@ -66,4 +66,5 @@ export interface AdRewardProfile {
   dailyLimit?: number;
   todayClaimed?: number;
   isEnabled?: boolean;
+  rules?: string[];
 }

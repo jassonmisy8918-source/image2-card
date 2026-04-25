@@ -29,6 +29,18 @@
           </view>
           <text class="meta-text">{{ item.createdAt ?? '-' }}</text>
           <text class="price-text">💎 {{ item.costDiamonds ?? item.diamonds ?? 0 }}</text>
+          <view class="history-actions">
+            <button class="secondary-button compact-button" @tap.stop="openTask(item.id)">查看详情</button>
+            <button
+              v-if="canRetryItem(item)"
+              class="primary-button compact-button"
+              :loading="retryingId === String(item.id)"
+              :disabled="Boolean(retryingId)"
+              @tap.stop="retryFromList(item)"
+            >
+              失败重试
+            </button>
+          </view>
         </view>
       </view>
     </view>
@@ -39,8 +51,9 @@
 
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue';
+import { onShow } from '@dcloudio/uni-app';
 
-import { fetchMyGenerations } from '@/api';
+import { fetchMyGenerations, retryGeneration } from '@/api';
 import CenterCreateTab from '@/components/CenterCreateTab.vue';
 import EmptyState from '@/components/EmptyState.vue';
 import type { GenerationTask } from '@/types';
@@ -49,6 +62,8 @@ const items = ref<GenerationTask[]>([]);
 const loading = ref(true);
 const errorText = ref('');
 const activeTab = ref('all');
+const retryingId = ref('');
+const hasLoaded = ref(false);
 const tabs = [
   { label: '全部', value: 'all' },
   { label: '进行中', value: 'running' },
@@ -72,6 +87,12 @@ onMounted(() => {
   void loadItems();
 });
 
+onShow(() => {
+  if (hasLoaded.value) {
+    void loadItems();
+  }
+});
+
 async function loadItems() {
   loading.value = true;
   errorText.value = '';
@@ -83,11 +104,34 @@ async function loadItems() {
     errorText.value = error instanceof Error ? error.message : '生成历史加载失败';
   } finally {
     loading.value = false;
+    hasLoaded.value = true;
   }
 }
 
-function openTask(id: string) {
+function openTask(id: string | number) {
   uni.navigateTo({ url: `/pages/generate/status/index?id=${id}` });
+}
+
+function canRetryItem(item: GenerationTask): boolean {
+  return item.status === 'failed';
+}
+
+async function retryFromList(item: GenerationTask) {
+  if (!canRetryItem(item)) {
+    uni.showToast({ title: '当前任务暂不能重试', icon: 'none' });
+    return;
+  }
+
+  retryingId.value = String(item.id);
+  try {
+    const result = await retryGeneration(String(item.id));
+    const nextTaskId = result.task?.id ? String(result.task.id) : String(item.id);
+    uni.navigateTo({ url: `/pages/generate/status/index?id=${nextTaskId}` });
+  } catch {
+    uni.showToast({ title: '重试失败，请稍后再试', icon: 'none' });
+  } finally {
+    retryingId.value = '';
+  }
 }
 
 function coverImage(item: GenerationTask): string {
@@ -185,5 +229,11 @@ function statusClass(status: GenerationTask['status']) {
 
 .history-body {
   min-width: 0;
+}
+
+.history-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16rpx;
 }
 </style>

@@ -285,3 +285,39 @@ This backend-only pass did not start Docker, did not run PHPUnit, and did not pe
 - Miniapp payment order responses now hide operational payload fields by default; admin order responses opt in to `prepay/query/notify/close/refund` payload aliases.
 - Reward rule configuration now has admin read APIs for `registration`, `invite`, `first_generation`, `first_recharge`, and `ad`, so invite/ad/recharge reward operations are readable as well as writable.
 - AI Provider `extra` responses recursively redact secret/token/password/auth keys; WeChat Pay config responses mask raw PEM content in `private_key_path` and expose `has_private_key` instead.
+
+## 2026-04-25 Integrated update: refund notify, operations exports, and miniapp continuity
+
+This pass used three native subagents plus main-process integration. It intentionally did not start Docker, run real WeChat/COS/AI/ad callbacks, or perform browser/DevTools validation on this laptop.
+
+- Backend now has `POST /api/wechat-pay/refund-notify` and a shared WeChat Pay notify controller for payment/refund callbacks.
+- `WechatPayService` now reuses notify signature/decrypt handling for payment and refund callbacks, stores refund notify payloads, records notify failures on the related payment order, and sends refund requests with a configurable `notify_url`.
+- Admin order detail responses expose refund notify status/payload and payment/refund notify failure payload aliases for support diagnostics.
+- Admin operations now support CSV exports for orders, reward records, diamond ledgers, and admin operation logs; routes are registered at `/admin/orders/export`, `/admin/reward-records/export`, `/admin/diamond-ledgers/export`, and `/admin/admin-operation-logs/export`.
+- Admin list endpoints now honor `per_page` with a server cap, matching the management UI page-size controls.
+- Admin operation-log filtering now accepts `target_type` and `target_id`, matching the UI filter fields.
+- Admin operations pages now include current-filter export, copy JSON, readable detail drawers, and cleaner pagination/filter parameter handling.
+- Miniapp recharge flow now refreshes balance after payment attempts, shows success/pending/failure sync hints, and links users to recharge/order records.
+- Miniapp generation status/history now adds task-list navigation and failed-task retry entry points.
+- Miniapp reward pages now load backend-driven ad/invite rules with error and fallback states, without hardcoded reward amounts.
+- Added `admin/.env.example`, `miniapp/.env.example`, and `docs/server-validation-checklist.md` for server-side verification.
+
+Current non-Docker verification:
+
+```powershell
+git diff --check -- . ':!.omx'
+$files = git diff --name-only -- . ':!.omx'; foreach ($file in $files) { if (Test-Path -LiteralPath $file -PathType Leaf) { Select-String -LiteralPath $file -Pattern '<<<<<<<|=======|>>>>>>>' } }
+where.exe php
+```
+
+Additional file-level diagnostics:
+
+- Admin key files: `operations.ts`, `OrdersPage.tsx`, `AdminOperationLogsPage.tsx`, `DiamondLedgersPage.tsx`, `tableHelpers.tsx`, `operations.ts` types all reported `diagnosticCount=0` through OMX code-intel.
+- Miniapp key files: `normalize.ts` and `types/order.ts` reported `diagnosticCount=0` through OMX code-intel.
+
+Known remaining gaps:
+
+- Local PHP is still unavailable (`where.exe php` reports not found), so PHP syntax checks, Laravel route loading, migrations, and PHPUnit remain deferred.
+- Real WeChat Pay payment notify, refund notify, refund query, close order, platform certificate, COS upload, AI generation, and ad reward flows still need server/sandbox validation.
+- Admin and miniapp UI flows have not been browser/DevTools tested in this pass.
+- Export endpoints currently return CSV capped at 5000 rows per request; if larger exports are needed, move to queued export jobs later.

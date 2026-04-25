@@ -15,6 +15,7 @@ use App\Services\DiamondService;
 use App\Services\GenerationService;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class AdminOperationController extends Controller
 {
@@ -29,7 +30,7 @@ class AdminOperationController extends Controller
 
         return $this->success($query
             ->latest()
-            ->paginate(50)
+            ->paginate($this->perPage($request))
             ->through(fn (GenerationTask $task): array => $this->formatGenerationTask($task))
             ->toArray());
     }
@@ -56,9 +57,57 @@ class AdminOperationController extends Controller
 
         return $this->success($query
             ->latest()
-            ->paginate(50)
+            ->paginate($this->perPage($request))
             ->through(fn (RewardRecord $record): array => $this->formatRewardRecord($record))
             ->toArray());
+    }
+
+    public function exportRewardRecords(Request $request): StreamedResponse
+    {
+        $query = RewardRecord::query();
+        $this->applyCommonFilters($query, $request, ['source_type']);
+
+        if ($request->filled('type')) {
+            $query->where('type', (string) $request->query('type'));
+        }
+
+        if ($request->filled('source_type')) {
+            $query->where('source_type', (string) $request->query('source_type'));
+        }
+
+        $rows = $query
+            ->latest()
+            ->limit(5000)
+            ->get()
+            ->map(function (RewardRecord $record): array {
+                $data = $this->formatRewardRecord($record);
+
+                return [
+                    'id' => $data['id'] ?? '',
+                    'user_id' => $data['user_id'] ?? '',
+                    'type' => $data['type'] ?? '',
+                    'diamonds' => $data['diamonds'] ?? '',
+                    'status' => $data['status'] ?? '',
+                    'source_type' => $data['source_type'] ?? '',
+                    'source_id' => $data['source_id'] ?? '',
+                    'failure_reason' => $data['failure_reason'] ?? '',
+                    'claimed_at' => $data['claimed_at'] ?? '',
+                    'created_at' => $data['created_at'] ?? '',
+                ];
+            });
+
+        return $this->csvDownload('reward-records-' . now()->format('YmdHis') . '.csv', [
+            'ID',
+            '用户ID',
+            '奖励类型',
+            '钻石',
+            '状态',
+            '来源类型',
+            '来源ID',
+            '失败原因',
+            '发放时间',
+            '创建时间',
+        ], $rows);
     }
 
     public function aiCallLogs(Request $request): array
@@ -93,7 +142,7 @@ class AdminOperationController extends Controller
 
         return $this->success($query
             ->latest()
-            ->paginate(50)
+            ->paginate($this->perPage($request))
             ->through(fn (AiCallLog $log): array => $this->formatAiCallLog($log))
             ->toArray());
     }
@@ -111,8 +160,12 @@ class AdminOperationController extends Controller
             });
         }
 
-        if ($request->filled('type')) {
-            $query->where('target_type', (string) $request->query('type'));
+        if ($request->filled('target_type') || $request->filled('type')) {
+            $query->where('target_type', (string) ($request->query('target_type') ?? $request->query('type')));
+        }
+
+        if ($request->filled('target_id')) {
+            $query->where('target_id', (int) $request->query('target_id'));
         }
 
         if ($request->filled('date_from')) {
@@ -123,7 +176,63 @@ class AdminOperationController extends Controller
             $query->whereDate('created_at', '<=', (string) $request->query('date_to'));
         }
 
-        return $this->success($query->latest()->paginate(50)->toArray());
+        return $this->success($query->latest()->paginate($this->perPage($request))->toArray());
+    }
+
+    public function exportAdminOperationLogs(Request $request): StreamedResponse
+    {
+        $query = AdminOperationLog::query();
+
+        if ($request->filled('keyword')) {
+            $keyword = trim((string) $request->query('keyword'));
+            $query->where(static function ($inner) use ($keyword): void {
+                $inner->where('action', 'like', '%' . $keyword . '%')
+                    ->orWhere('target_type', 'like', '%' . $keyword . '%')
+                    ->orWhere('ip', 'like', '%' . $keyword . '%');
+            });
+        }
+
+        if ($request->filled('target_type') || $request->filled('type')) {
+            $query->where('target_type', (string) ($request->query('target_type') ?? $request->query('type')));
+        }
+
+        if ($request->filled('target_id')) {
+            $query->where('target_id', (int) $request->query('target_id'));
+        }
+
+        if ($request->filled('date_from')) {
+            $query->whereDate('created_at', '>=', (string) $request->query('date_from'));
+        }
+
+        if ($request->filled('date_to')) {
+            $query->whereDate('created_at', '<=', (string) $request->query('date_to'));
+        }
+
+        $rows = $query
+            ->latest()
+            ->limit(5000)
+            ->get()
+            ->map(static fn (AdminOperationLog $log): array => [
+                'id' => $log->id,
+                'admin_user_id' => $log->admin_user_id,
+                'action' => $log->action,
+                'target_type' => $log->target_type,
+                'target_id' => $log->target_id,
+                'ip' => $log->ip,
+                'payload' => $log->payload,
+                'created_at' => $log->created_at?->toIso8601String(),
+            ]);
+
+        return $this->csvDownload('admin-operation-logs-' . now()->format('YmdHis') . '.csv', [
+            'ID',
+            '管理员ID',
+            '动作',
+            '目标类型',
+            '目标ID',
+            'IP',
+            'Payload',
+            '创建时间',
+        ], $rows);
     }
 
     public function retryGenerationTask(
@@ -211,6 +320,13 @@ class AdminOperationController extends Controller
                 }
             });
         }
+    }
+
+    private function perPage(Request $request): int
+    {
+        $perPage = (int) $request->query('per_page', 50);
+
+        return max(1, min($perPage, 200));
     }
 
     private function formatGenerationTask(GenerationTask $task): array

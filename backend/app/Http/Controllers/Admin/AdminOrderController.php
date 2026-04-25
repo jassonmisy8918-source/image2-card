@@ -11,6 +11,7 @@ use App\Services\AdminOperationLogService;
 use App\Services\WechatPayService;
 use App\Support\ApiContract;
 use Illuminate\Http\Request;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 use Illuminate\Validation\ValidationException;
 use Throwable;
 
@@ -23,9 +24,55 @@ class AdminOrderController extends Controller
 
         return $this->success($query
             ->latest()
-            ->paginate(50)
+            ->paginate($this->perPage($request))
             ->through(fn (PaymentOrder $order): array => $this->formatOrder($order))
             ->toArray());
+    }
+
+    public function export(Request $request): StreamedResponse
+    {
+        $query = PaymentOrder::query()->with('rechargePackage');
+        $this->applyListFilters($query, $request, ['order_no', 'wechat_transaction_id']);
+
+        $rows = $query
+            ->latest()
+            ->limit(5000)
+            ->get()
+            ->map(function (PaymentOrder $order): array {
+                $data = $this->formatOrder($order);
+
+                return [
+                    'id' => $data['id'] ?? '',
+                    'order_no' => $data['order_no'] ?? '',
+                    'user_id' => $data['user_id'] ?? '',
+                    'package_name' => $data['package_name'] ?? '',
+                    'amount_cents' => $data['amount_cents'] ?? '',
+                    'diamonds' => $data['diamonds'] ?? '',
+                    'status' => $data['status'] ?? '',
+                    'transaction_id' => $data['transaction_id'] ?? '',
+                    'refund_no' => $data['refund_no'] ?? '',
+                    'refund_status' => $data['refund_status'] ?? '',
+                    'created_at' => $data['created_at'] ?? '',
+                    'paid_at' => $data['paid_at'] ?? '',
+                    'refunded_at' => $data['refunded_at'] ?? '',
+                ];
+            });
+
+        return $this->csvDownload('orders-' . now()->format('YmdHis') . '.csv', [
+            'ID',
+            '订单号',
+            '用户ID',
+            '套餐',
+            '金额(分)',
+            '钻石',
+            '状态',
+            '微信交易号',
+            '退款单号',
+            '退款状态',
+            '创建时间',
+            '支付时间',
+            '退款时间',
+        ], $rows);
     }
 
     public function show(PaymentOrder $paymentOrder): array
@@ -161,7 +208,7 @@ class AdminOrderController extends Controller
         return $this->success($query
             ->orderBy('sort_order')
             ->orderBy('id')
-            ->paginate(50)
+            ->paginate($this->perPage($request))
             ->through(fn (RechargePackage $package): array => $this->formatPackage($package))
             ->toArray());
     }
@@ -262,6 +309,13 @@ class AdminOrderController extends Controller
         }
     }
 
+    private function perPage(Request $request): int
+    {
+        $perPage = (int) $request->query('per_page', 50);
+
+        return max(1, min($perPage, 200));
+    }
+
     private function recordPaymentOperationFailure(
         AdminOperationLogService $log,
         Request $request,
@@ -277,7 +331,27 @@ class AdminOrderController extends Controller
             'status' => $freshOrder->status,
             'refund_no' => $freshOrder->refund_no,
             'refund_status' => $freshOrder->refund_status,
+            'payload_failures' => $this->paymentPayloadFailures($freshOrder),
         ]));
+    }
+
+    private function paymentPayloadFailures(PaymentOrder $order): array
+    {
+        $payloads = [
+            'notify' => $order->notify_payload,
+            'query' => $order->query_payload,
+            'close' => $order->close_payload,
+            'refund' => $order->refund_payload,
+        ];
+
+        $failures = [];
+        foreach ($payloads as $key => $payload) {
+            if (is_array($payload) && is_array($payload['latest_failure'] ?? null)) {
+                $failures[$key] = $payload['latest_failure'];
+            }
+        }
+
+        return $failures;
     }
 }
 

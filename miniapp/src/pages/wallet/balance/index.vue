@@ -8,6 +8,16 @@
       <EmptyState :text="balanceError" />
       <button class="secondary-button" @tap="loadBalance">重新加载余额</button>
     </view>
+    <view v-if="paymentNotice" :class="['payment-sync-card', `payment-sync-card--${paymentNotice.type}`]">
+      <view class="row-between">
+        <text class="title-sm">{{ paymentNotice.title }}</text>
+        <text class="status-pill" :class="paymentNoticeStatusClass">{{ paymentNotice.status }}</text>
+      </view>
+      <text class="meta-text">{{ paymentNotice.description }}</text>
+      <button v-if="paymentNotice.targetUrl" class="secondary-button compact-button" @tap="goPaymentRecords(paymentNotice.targetUrl)">
+        查看记录
+      </button>
+    </view>
 
     <view class="section">
       <text class="section-title">{{ configStore.config.recharge.title }}</text>
@@ -54,10 +64,21 @@ import { computed, onMounted, ref } from 'vue';
 
 import { createRechargeOrder, extractPaymentParams, fetchBalance, fetchRechargePackages, requestWechatPayment } from '@/api';
 import EmptyState from '@/components/EmptyState.vue';
-import { useConfigStore } from '@/stores';
+import { useConfigStore, useUserStore } from '@/stores';
 import type { BalanceOverview, RechargePackage } from '@/types';
 
+type PaymentNoticeType = 'success' | 'warning' | 'danger';
+
+interface PaymentNotice {
+  type: PaymentNoticeType;
+  title: string;
+  status: string;
+  description: string;
+  targetUrl?: string;
+}
+
 const configStore = useConfigStore();
+const userStore = useUserStore();
 const balance = ref<BalanceOverview | null>(null);
 const packages = ref<RechargePackage[]>([]);
 const packagesError = ref('');
@@ -66,8 +87,18 @@ const selectedPackageId = ref('');
 const paying = ref(false);
 const balanceLoading = ref(true);
 const loadingPackages = ref(true);
+const paymentNotice = ref<PaymentNotice | null>(null);
 
 const selectedPackage = computed(() => packages.value.find((item) => String(item.id) === selectedPackageId.value));
+const paymentNoticeStatusClass = computed(() => {
+  if (paymentNotice.value?.type === 'success') {
+    return 'status-pill--success';
+  }
+  if (paymentNotice.value?.type === 'warning') {
+    return 'status-pill--warning';
+  }
+  return 'status-pill--danger';
+});
 const balanceSubtitle = computed(() => {
   if (balanceLoading.value) {
     return '余额加载中...';
@@ -87,7 +118,9 @@ async function loadBalance() {
   balanceLoading.value = true;
   balanceError.value = '';
   try {
-    balance.value = await fetchBalance();
+    const latestBalance = await fetchBalance();
+    balance.value = latestBalance;
+    userStore.balance = latestBalance;
   } catch (error) {
     balance.value = { diamonds: 0 };
     balanceError.value = error instanceof Error ? error.message : '余额加载失败';
@@ -122,23 +155,69 @@ async function pay() {
   }
 
   paying.value = true;
+  paymentNotice.value = null;
+  let orderCreated = false;
   try {
     const result = await createRechargeOrder(selectedPackage.value.id);
+    orderCreated = true;
     const paymentParams = extractPaymentParams(result);
 
     if (!paymentParams) {
-      uni.showToast({ title: '订单已创建，等待后端返回支付参数', icon: 'none' });
+      await syncPaymentResult({
+        type: 'warning',
+        title: '订单已创建',
+        status: '待同步',
+        description: '后端暂未返回支付参数，已刷新余额，可到订单记录查看最新状态。',
+        targetUrl: '/pages/orders/index?fromPayment=pending'
+      });
       return;
     }
 
     await requestWechatPayment(paymentParams);
-    uni.showToast({ title: '支付完成', icon: 'success' });
-    await loadBalance();
-  } catch {
-    uni.showToast({ title: '支付未完成', icon: 'none' });
+    await syncPaymentResult({
+      type: 'success',
+      title: '支付成功',
+      status: '同步中',
+      description: '正在同步后端订单和钻石余额，稍后将进入充值记录页查看到账结果。',
+      targetUrl: '/pages/recharge-records/index?fromPayment=success'
+    });
+  } catch (error) {
+    if (!orderCreated) {
+      paymentNotice.value = {
+        type: 'danger',
+        title: '订单创建失败',
+        status: '未提交',
+        description: error instanceof Error ? error.message : '请稍后重新选择套餐发起充值。'
+      };
+      uni.showToast({ title: '订单创建失败', icon: 'none' });
+      return;
+    }
+
+    await syncPaymentResult({
+      type: 'warning',
+      title: '支付未完成',
+      status: '待确认',
+      description: '已刷新余额，支付结果以后端订单同步为准，可在订单记录中继续查看。',
+      targetUrl: '/pages/orders/index?fromPayment=failed'
+    });
   } finally {
     paying.value = false;
   }
+}
+
+async function syncPaymentResult(notice: PaymentNotice) {
+  paymentNotice.value = notice;
+  uni.showToast({ title: notice.title, icon: notice.type === 'success' ? 'success' : 'none' });
+  await loadBalance();
+  if (notice.targetUrl) {
+    setTimeout(() => {
+      goPaymentRecords(notice.targetUrl);
+    }, 700);
+  }
+}
+
+function goPaymentRecords(url: string) {
+  uni.navigateTo({ url });
 }
 
 function packageDiamonds(item: RechargePackage): number {
@@ -213,5 +292,28 @@ function formatCents(cents: number): string {
 
 .payment-card {
   margin-bottom: 140rpx;
+}
+
+.payment-sync-card {
+  display: flex;
+  flex-direction: column;
+  gap: 16rpx;
+  margin-top: 32rpx;
+  padding: 32rpx;
+  border-radius: 32rpx;
+  background: #ffffff;
+  box-shadow: $shadow-soft;
+}
+
+.payment-sync-card--success {
+  border: 2rpx solid rgba(34, 197, 94, 0.28);
+}
+
+.payment-sync-card--warning {
+  border: 2rpx solid rgba(245, 158, 11, 0.3);
+}
+
+.payment-sync-card--danger {
+  border: 2rpx solid rgba(239, 68, 68, 0.24);
 }
 </style>

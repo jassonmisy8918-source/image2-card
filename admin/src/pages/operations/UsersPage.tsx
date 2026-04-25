@@ -18,10 +18,12 @@ export function UsersPage(): JSX.Element {
   const [selected, setSelected] = useState<AdminUser | null>(null);
   const [adjustTarget, setAdjustTarget] = useState<AdminUser | null>(null);
 
-  const load = async (nextPage = 1): Promise<void> => {
+  const getFilters = (): AdminListQuery => filterForm.getFieldsValue();
+
+  const load = async (nextPage = 1, nextPageSize = page.per_page): Promise<void> => {
     setLoading(true);
     try {
-      setPage(await fetchUsers({ ...filterForm.getFieldsValue(), page: nextPage }));
+      setPage(await fetchUsers({ ...getFilters(), page: nextPage, per_page: nextPageSize }));
     } catch (error) {
       message.error(getApiErrorMessage(error, '加载用户列表失败'));
     } finally {
@@ -32,6 +34,11 @@ export function UsersPage(): JSX.Element {
   useEffect(() => {
     void load();
   }, []);
+
+  const resetFilters = (): void => {
+    filterForm.resetFields();
+    void load(1, page.per_page);
+  };
 
   const submitAdjustment = async (): Promise<void> => {
     if (!adjustTarget) {
@@ -78,9 +85,12 @@ export function UsersPage(): JSX.Element {
           <Form.Item name="date_to" label="结束日期">
             <Input allowClear placeholder="YYYY-MM-DD" style={{ width: 140 }} />
           </Form.Item>
-          <Button type="primary" htmlType="submit">
-            查询
-          </Button>
+          <Space>
+            <Button type="primary" htmlType="submit">
+              查询
+            </Button>
+            <Button onClick={resetFilters}>重置</Button>
+          </Space>
         </Form>
 
         <Table
@@ -91,7 +101,8 @@ export function UsersPage(): JSX.Element {
             current: page.current_page,
             total: page.total,
             pageSize: page.per_page,
-            onChange: (nextPage) => void load(nextPage)
+            showSizeChanger: true,
+            onChange: (nextPage, nextPageSize) => void load(nextPage, nextPageSize)
           }}
           columns={[
             { title: 'ID', dataIndex: 'id', width: 90 },

@@ -70,18 +70,15 @@ class WechatPayService
 
     public function handleNotify(string $body, array $headers): array
     {
+        return $this->handlePaymentNotify($body, $headers);
+    }
+
+    public function handlePaymentNotify(string $body, array $headers): array
+    {
         $runtime = $this->resolveRuntimeConfig();
-
-        if (! $this->verifyNotifySignature($runtime, $body, $headers)) {
-            throw new RuntimeException('Wechat Pay notify signature verification failed.');
-        }
-
-        $payload = json_decode($body, true);
-        if (! is_array($payload)) {
-            throw new RuntimeException('Wechat Pay notify payload is invalid JSON.');
-        }
-
-        $transaction = $this->decryptNotifyResource($runtime, $payload['resource'] ?? null);
+        $notification = $this->decodeNotifyResource($runtime, $body, $headers, 'payment');
+        $payload = $notification['payload'];
+        $transaction = $notification['resource'];
         $orderNo = (string) ($transaction['out_trade_no'] ?? '');
         if ($orderNo === '') {
             throw new RuntimeException('Wechat Pay notify missing out_trade_no.');
@@ -100,6 +97,94 @@ class WechatPayService
             'order' => $this->markOrderPaid($order, $transaction, $payload)->toArray(),
             'transaction' => $transaction,
         ];
+    }
+
+    public function handleRefundNotify(string $body, array $headers): array
+    {
+        $runtime = $this->resolveRuntimeConfig();
+        $notification = $this->decodeNotifyResource($runtime, $body, $headers, 'refund');
+        $payload = $notification['payload'];
+        $refund = $notification['resource'];
+        $refundNo = (string) ($refund['out_refund_no'] ?? '');
+        $orderNo = (string) ($refund['out_trade_no'] ?? '');
+
+        if ($refundNo === '') {
+            throw new RuntimeException('Wechat Pay refund notify missing out_refund_no.');
+        }
+
+        $order = $this->findRefundNotifyOrder($refundNo, $orderNo);
+        if ($order === null) {
+            throw new RuntimeException('Payment order for refund notify not found.');
+        }
+
+        $order = $this->persistRefundState(
+            $order,
+            $refundNo,
+            $order->refund_reason ?? 'Wechat refund notify.',
+            $refund,
+            $this->refundNotifyPayloadContext($payload, $refund),
+        );
+
+        if ($this->isSuccessfulRefundPayload($refund)) {
+            $order = $this->applySuccessfulRefund($order, $refund, $order->refund_reason ?? 'Wechat refund notify.');
+        }
+
+        return [
+            'order' => $order->toArray(),
+            'refund' => $refund,
+        ];
+    }
+
+    public function recordNotifyFailure(string $type, string $body, array $headers, Throwable $exception): array
+    {
+        $type = $type === 'refund' ? 'refund' : 'payment';
+        $context = [
+            'notify_type' => $type,
+            'error' => $exception->getMessage(),
+            'failed_at' => now()->toIso8601String(),
+        ];
+
+        try {
+            $runtime = $this->resolveRuntimeConfig();
+            $notification = $this->decodeNotifyResource($runtime, $body, $headers, $type);
+        } catch (Throwable $diagnosticException) {
+            $context['diagnostic_error'] = $diagnosticException->getMessage();
+
+            return $context;
+        }
+
+        $payload = $notification['payload'];
+        $resource = $notification['resource'];
+        $orderNo = (string) ($resource['out_trade_no'] ?? '');
+        $refundNo = (string) ($resource['out_refund_no'] ?? '');
+        $order = $type === 'refund'
+            ? $this->findRefundNotifyOrder($refundNo, $orderNo)
+            : PaymentOrder::query()->where('order_no', $orderNo)->first();
+
+        $context = array_merge($context, [
+            'order_no' => $orderNo !== '' ? $orderNo : null,
+            'refund_no' => $refundNo !== '' ? $refundNo : null,
+            'notification' => $payload,
+            'resource' => $resource,
+        ]);
+
+        if ($order instanceof PaymentOrder) {
+            $context['payment_order_id'] = (int) $order->id;
+
+            try {
+                $this->rememberOrderPayloadFailure(
+                    $order,
+                    $type === 'refund' ? 'refund_payload' : 'notify_payload',
+                    $type . '_notify',
+                    $exception,
+                    $context,
+                );
+            } catch (Throwable $recordException) {
+                $context['failure_record_error'] = $recordException->getMessage();
+            }
+        }
+
+        return $context;
     }
 
     public function verifyNotify(array $payload, array $headers): bool
@@ -235,6 +320,7 @@ class WechatPayService
             'out_trade_no' => (string) $order->order_no,
             'out_refund_no' => $refundNo,
             'reason' => mb_substr($reason, 0, 80),
+            'notify_url' => $this->resolveRefundNotifyUrl($runtime),
             'amount' => [
                 'refund' => (int) $order->amount_cents,
                 'total' => (int) $order->amount_cents,
@@ -271,7 +357,7 @@ class WechatPayService
         }
 
         $order = $this->persistRefundState($order, $refundNo, $reason, $refund);
-        if (($refund['status'] ?? null) === 'SUCCESS') {
+        if ($this->isSuccessfulRefundPayload($refund)) {
             return $this->applySuccessfulRefund($order, $refund, $reason);
         }
 
@@ -298,7 +384,7 @@ class WechatPayService
         }
 
         $order = $this->persistRefundState($order, $refundNo, $order->refund_reason ?? 'Refund query.', $refund);
-        if (($refund['status'] ?? null) === 'SUCCESS') {
+        if ($this->isSuccessfulRefundPayload($refund)) {
             return $this->applySuccessfulRefund($order, $refund, $order->refund_reason ?? 'Refund success.');
         }
 
@@ -509,11 +595,12 @@ class WechatPayService
         string $refundNo,
         string $reason,
         array $refund,
+        array $payloadContext = [],
     ): PaymentOrder {
-        return DB::transaction(function () use ($order, $refundNo, $reason, $refund): PaymentOrder {
+        return DB::transaction(function () use ($order, $refundNo, $reason, $refund, $payloadContext): PaymentOrder {
             $order = PaymentOrder::query()->lockForUpdate()->findOrFail($order->id);
             $payload = is_array($order->refund_payload) ? $order->refund_payload : [];
-            $wechatStatus = (string) ($refund['status'] ?? 'PROCESSING');
+            $wechatStatus = $this->refundPayloadStatus($refund);
             $localStatus = match ($wechatStatus) {
                 'SUCCESS' => $order->status,
                 'ABNORMAL', 'CLOSED' => 'refund_failed',
@@ -526,7 +613,7 @@ class WechatPayService
                 'wechat_refund_id' => is_string($refund['refund_id'] ?? null) ? $refund['refund_id'] : $order->wechat_refund_id,
                 'refund_status' => $wechatStatus,
                 'refund_reason' => $reason,
-                'refund_payload' => array_merge($payload, ['latest_response' => $refund]),
+                'refund_payload' => array_merge($payload, ['latest_response' => $refund], $payloadContext),
                 'refund_requested_at' => $order->refund_requested_at ?? now(),
             ])->save();
 
@@ -590,6 +677,87 @@ class WechatPayService
 
             return $order->refresh();
         });
+    }
+
+    /**
+     * @return array{payload: array<string, mixed>, resource: array<string, mixed>}
+     */
+    private function decodeNotifyResource(array $runtime, string $body, array $headers, string $type): array
+    {
+        if (! $this->verifyNotifySignature($runtime, $body, $headers)) {
+            throw new RuntimeException('Wechat Pay ' . $type . ' notify signature verification failed.');
+        }
+
+        $payload = json_decode($body, true);
+        if (! is_array($payload)) {
+            throw new RuntimeException('Wechat Pay ' . $type . ' notify payload is invalid JSON.');
+        }
+
+        return [
+            'payload' => $payload,
+            'resource' => $this->decryptNotifyResource($runtime, $payload['resource'] ?? null),
+        ];
+    }
+
+    private function findRefundNotifyOrder(string $refundNo, string $orderNo): ?PaymentOrder
+    {
+        if ($refundNo === '' && $orderNo === '') {
+            return null;
+        }
+
+        return PaymentOrder::query()
+            ->where(static function ($query) use ($refundNo, $orderNo): void {
+                if ($refundNo !== '') {
+                    $query->where('refund_no', $refundNo);
+                }
+
+                if ($orderNo !== '') {
+                    if ($refundNo !== '') {
+                        $query->orWhere('order_no', $orderNo);
+                    } else {
+                        $query->where('order_no', $orderNo);
+                    }
+                }
+            })
+            ->latest('id')
+            ->first();
+    }
+
+    private function refundNotifyPayloadContext(array $payload, array $refund): array
+    {
+        return [
+            'latest_notify' => [
+                'payload' => $payload,
+                'resource' => $refund,
+                'status' => $this->refundPayloadStatus($refund),
+                'received_at' => now()->toIso8601String(),
+            ],
+        ];
+    }
+
+    private function refundPayloadStatus(array $refund): string
+    {
+        return (string) ($refund['status'] ?? $refund['refund_status'] ?? 'PROCESSING');
+    }
+
+    private function isSuccessfulRefundPayload(array $refund): bool
+    {
+        return $this->refundPayloadStatus($refund) === 'SUCCESS';
+    }
+
+    private function resolveRefundNotifyUrl(array $runtime): string
+    {
+        $configured = (string) config('services.wechat.pay.refund_notify_url', '');
+        if ($configured !== '') {
+            return $configured;
+        }
+
+        $notifyUrl = rtrim((string) $runtime['notify_url'], '/');
+        if (str_ends_with($notifyUrl, '/notify')) {
+            return substr($notifyUrl, 0, -strlen('/notify')) . '/refund-notify';
+        }
+
+        return $notifyUrl . '/refund-notify';
     }
 
     private function resolveRefundNo(PaymentOrder $order, bool $createIfMissing = true): string

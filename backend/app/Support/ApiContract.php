@@ -41,6 +41,14 @@ final class ApiContract
 
         $package = $order->relationLoaded('rechargePackage') ? $order->rechargePackage : null;
         $packageData = $package instanceof RechargePackage ? self::rechargePackage($package) : null;
+        $notifyPayload = is_array($order->notify_payload) ? $order->notify_payload : [];
+        $refundPayload = is_array($order->refund_payload) ? $order->refund_payload : [];
+        $refundNotifyPayload = is_array($refundPayload['latest_notify'] ?? null)
+            ? $refundPayload['latest_notify']
+            : null;
+        $refundNotifyStatus = is_array($refundNotifyPayload)
+            ? ($refundNotifyPayload['status'] ?? null)
+            : null;
 
         $payloadAliases = $includeOperationalPayloads ? [
             'prepayPayload' => $order->prepay_payload,
@@ -48,6 +56,14 @@ final class ApiContract
             'queryPayload' => $order->query_payload,
             'closePayload' => $order->close_payload,
             'refundPayload' => $order->refund_payload,
+            'refund_notify_payload' => $refundNotifyPayload,
+            'refund_notify_status' => $refundNotifyStatus,
+            'notify_failure_payload' => is_array($notifyPayload['latest_failure'] ?? null) ? $notifyPayload['latest_failure'] : null,
+            'refund_failure_payload' => is_array($refundPayload['latest_failure'] ?? null) ? $refundPayload['latest_failure'] : null,
+            'refundNotifyPayload' => $refundNotifyPayload,
+            'refundNotifyStatus' => $refundNotifyStatus,
+            'notifyFailurePayload' => is_array($notifyPayload['latest_failure'] ?? null) ? $notifyPayload['latest_failure'] : null,
+            'refundFailurePayload' => is_array($refundPayload['latest_failure'] ?? null) ? $refundPayload['latest_failure'] : null,
         ] : [];
 
         return array_merge($data, [

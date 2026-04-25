@@ -3,24 +3,36 @@ import { useEffect, useState } from 'react';
 import { Button, Descriptions, Drawer, Form, Input, Modal, Select, Space, Table, message } from 'antd';
 
 import { getApiErrorMessage } from '@/api/http';
-import { closeOrder, fetchOrder, fetchOrders, queryOrderRefund, refundOrder, syncOrder } from '@/api/operations';
+import { closeOrder, exportOrders, fetchOrder, fetchOrders, queryOrderRefund, refundOrder, syncOrder } from '@/api/operations';
 import { PageCard } from '@/components/PageCard';
 import type { PaginatedData } from '@/types/api';
 import type { AdminListQuery, AdminOrder } from '@/types/operations';
 
-import { createEmptyPage, formatCents, formatDate, renderJsonPreview, statusTag } from './tableHelpers';
+import {
+  buildExportFileName,
+  copyJsonToClipboard,
+  createEmptyPage,
+  downloadBlob,
+  formatCents,
+  formatDate,
+  renderJsonBlock,
+  statusTag
+} from './tableHelpers';
 
 export function OrdersPage(): JSX.Element {
   const [form] = Form.useForm<AdminListQuery>();
   const [page, setPage] = useState<PaginatedData<AdminOrder>>(createEmptyPage());
   const [loading, setLoading] = useState(false);
+  const [exporting, setExporting] = useState(false);
   const [detailLoading, setDetailLoading] = useState(false);
   const [selected, setSelected] = useState<AdminOrder | null>(null);
 
-  const load = async (nextPage = 1): Promise<void> => {
+  const getFilters = (): AdminListQuery => form.getFieldsValue();
+
+  const load = async (nextPage = 1, nextPageSize = page.per_page): Promise<void> => {
     setLoading(true);
     try {
-      setPage(await fetchOrders({ ...form.getFieldsValue(), page: nextPage }));
+      setPage(await fetchOrders({ ...getFilters(), page: nextPage, per_page: nextPageSize }));
     } catch (error) {
       message.error(getApiErrorMessage(error, '加载订单列表失败'));
     } finally {
@@ -42,6 +54,33 @@ export function OrdersPage(): JSX.Element {
       message.error(getApiErrorMessage(error, '加载订单详情失败'));
     } finally {
       setDetailLoading(false);
+    }
+  };
+
+  const resetFilters = (): void => {
+    form.resetFields();
+    void load(1, page.per_page);
+  };
+
+  const exportCurrentFilters = async (): Promise<void> => {
+    setExporting(true);
+    try {
+      const blob = await exportOrders(getFilters());
+      downloadBlob(blob, buildExportFileName('orders'));
+      message.success('订单导出请求已生成');
+    } catch (error) {
+      message.error(getApiErrorMessage(error, '导出订单失败，后端导出接口可能尚未接入'));
+    } finally {
+      setExporting(false);
+    }
+  };
+
+  const copyRecordJson = async (record: AdminOrder): Promise<void> => {
+    try {
+      await copyJsonToClipboard(record);
+      message.success('已复制订单 JSON');
+    } catch (error) {
+      message.error(getApiErrorMessage(error, '复制订单 JSON 失败'));
     }
   };
 
@@ -138,9 +177,15 @@ export function OrdersPage(): JSX.Element {
           <Form.Item name="date_to" label="结束日期">
             <Input allowClear placeholder="YYYY-MM-DD" style={{ width: 140 }} />
           </Form.Item>
-          <Button type="primary" htmlType="submit">
-            查询
-          </Button>
+          <Space>
+            <Button type="primary" htmlType="submit">
+              查询
+            </Button>
+            <Button onClick={resetFilters}>重置</Button>
+            <Button loading={exporting} onClick={() => void exportCurrentFilters()}>
+              导出当前筛选
+            </Button>
+          </Space>
         </Form>
 
         <Table
@@ -151,7 +196,8 @@ export function OrdersPage(): JSX.Element {
             current: page.current_page,
             total: page.total,
             pageSize: page.per_page,
-            onChange: (nextPage) => void load(nextPage)
+            showSizeChanger: true,
+            onChange: (nextPage, nextPageSize) => void load(nextPage, nextPageSize)
           }}
           columns={[
             { title: '订单号', dataIndex: 'order_no', render: (value) => value ?? '-' },
@@ -168,6 +214,9 @@ export function OrdersPage(): JSX.Element {
                 <Space>
                   <Button size="small" onClick={() => void openOrderDetail(record)}>
                     详情
+                  </Button>
+                  <Button size="small" onClick={() => void copyRecordJson(record)}>
+                    复制 JSON
                   </Button>
                   <Button size="small" onClick={() => void runOrderAction(record, syncOrder, '微信订单状态已同步', '同步微信订单失败')}>
                     查单
@@ -201,6 +250,7 @@ export function OrdersPage(): JSX.Element {
               <Button loading={detailLoading} onClick={() => void openOrderDetail(selected)}>
                 刷新详情
               </Button>
+              <Button onClick={() => void copyRecordJson(selected)}>复制 JSON</Button>
               <Button onClick={() => void runOrderAction(selected, syncOrder, '微信订单状态已同步', '同步微信订单失败')}>
                 查单
               </Button>
@@ -211,34 +261,40 @@ export function OrdersPage(): JSX.Element {
           ) : null}
         >
           {selected ? (
-            <Descriptions column={1} bordered size="small">
-              <Descriptions.Item label="订单号">{selected.order_no ?? selected.id}</Descriptions.Item>
-              <Descriptions.Item label="用户 ID">{selected.user_id}</Descriptions.Item>
-              <Descriptions.Item label="OpenID">{selected.openid ?? '-'}</Descriptions.Item>
-              <Descriptions.Item label="套餐">{selected.package_name ?? selected.package_id ?? '-'}</Descriptions.Item>
-              <Descriptions.Item label="金额">{formatCents(selected.amount_cents)}</Descriptions.Item>
-              <Descriptions.Item label="钻石">{selected.diamonds}</Descriptions.Item>
-              <Descriptions.Item label="状态">{statusTag(selected.status)}</Descriptions.Item>
-              <Descriptions.Item label="支付渠道">{selected.payment_channel ?? '-'}</Descriptions.Item>
-              <Descriptions.Item label="预支付 ID">{selected.prepay_id ?? '-'}</Descriptions.Item>
-              <Descriptions.Item label="微信交易号">{selected.transaction_id ?? '-'}</Descriptions.Item>
-              <Descriptions.Item label="退款单号">{selected.refund_no ?? '-'}</Descriptions.Item>
-              <Descriptions.Item label="微信退款单号">{selected.wechat_refund_id ?? '-'}</Descriptions.Item>
-              <Descriptions.Item label="退款状态">{selected.refund_status ? statusTag(selected.refund_status) : '-'}</Descriptions.Item>
-              <Descriptions.Item label="退款原因">{selected.refund_reason ?? '-'}</Descriptions.Item>
-              <Descriptions.Item label="客户端 IP">{selected.client_ip ?? '-'}</Descriptions.Item>
-              <Descriptions.Item label="过期时间">{formatDate(selected.expire_at)}</Descriptions.Item>
-              <Descriptions.Item label="支付时间">{formatDate(selected.paid_at)}</Descriptions.Item>
-              <Descriptions.Item label="关闭时间">{formatDate(selected.closed_at)}</Descriptions.Item>
-              <Descriptions.Item label="退款发起时间">{formatDate(selected.refund_requested_at)}</Descriptions.Item>
-              <Descriptions.Item label="退款完成时间">{formatDate(selected.refunded_at)}</Descriptions.Item>
-              <Descriptions.Item label="创建时间">{formatDate(selected.created_at)}</Descriptions.Item>
-              <Descriptions.Item label="预支付 Payload">{renderJsonPreview(selected.prepay_payload)}</Descriptions.Item>
-              <Descriptions.Item label="查单 Payload">{renderJsonPreview(selected.query_payload)}</Descriptions.Item>
-              <Descriptions.Item label="关单 Payload">{renderJsonPreview(selected.close_payload)}</Descriptions.Item>
-              <Descriptions.Item label="退款 Payload">{renderJsonPreview(selected.refund_payload)}</Descriptions.Item>
-              <Descriptions.Item label="支付回调 Payload">{renderJsonPreview(selected.notify_payload)}</Descriptions.Item>
-            </Descriptions>
+            <Space direction="vertical" size="large" style={{ width: '100%' }}>
+              <Descriptions title="基础信息" column={1} bordered size="small">
+                <Descriptions.Item label="订单号">{selected.order_no ?? selected.id}</Descriptions.Item>
+                <Descriptions.Item label="用户 ID">{selected.user_id}</Descriptions.Item>
+                <Descriptions.Item label="OpenID">{selected.openid ?? '-'}</Descriptions.Item>
+                <Descriptions.Item label="套餐">{selected.package_name ?? selected.package_id ?? '-'}</Descriptions.Item>
+                <Descriptions.Item label="金额">{formatCents(selected.amount_cents)}</Descriptions.Item>
+                <Descriptions.Item label="钻石">{selected.diamonds}</Descriptions.Item>
+                <Descriptions.Item label="状态">{statusTag(selected.status)}</Descriptions.Item>
+                <Descriptions.Item label="客户端 IP">{selected.client_ip ?? '-'}</Descriptions.Item>
+              </Descriptions>
+              <Descriptions title="支付与退款" column={1} bordered size="small">
+                <Descriptions.Item label="支付渠道">{selected.payment_channel ?? '-'}</Descriptions.Item>
+                <Descriptions.Item label="预支付 ID">{selected.prepay_id ?? '-'}</Descriptions.Item>
+                <Descriptions.Item label="微信交易号">{selected.transaction_id ?? '-'}</Descriptions.Item>
+                <Descriptions.Item label="退款单号">{selected.refund_no ?? '-'}</Descriptions.Item>
+                <Descriptions.Item label="微信退款单号">{selected.wechat_refund_id ?? '-'}</Descriptions.Item>
+                <Descriptions.Item label="退款状态">{selected.refund_status ? statusTag(selected.refund_status) : '-'}</Descriptions.Item>
+                <Descriptions.Item label="退款原因">{selected.refund_reason ?? '-'}</Descriptions.Item>
+              </Descriptions>
+              <Descriptions title="时间信息" column={1} bordered size="small">
+                <Descriptions.Item label="过期时间">{formatDate(selected.expire_at)}</Descriptions.Item>
+                <Descriptions.Item label="支付时间">{formatDate(selected.paid_at)}</Descriptions.Item>
+                <Descriptions.Item label="关闭时间">{formatDate(selected.closed_at)}</Descriptions.Item>
+                <Descriptions.Item label="退款发起时间">{formatDate(selected.refund_requested_at)}</Descriptions.Item>
+                <Descriptions.Item label="退款完成时间">{formatDate(selected.refunded_at)}</Descriptions.Item>
+                <Descriptions.Item label="创建时间">{formatDate(selected.created_at)}</Descriptions.Item>
+              </Descriptions>
+              {renderJsonBlock('预支付 Payload', selected.prepay_payload)}
+              {renderJsonBlock('查单 Payload', selected.query_payload)}
+              {renderJsonBlock('关单 Payload', selected.close_payload)}
+              {renderJsonBlock('退款 Payload', selected.refund_payload)}
+              {renderJsonBlock('支付回调 Payload', selected.notify_payload)}
+            </Space>
           ) : null}
         </Drawer>
       </Space>

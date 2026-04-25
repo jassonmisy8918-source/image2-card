@@ -16,10 +16,12 @@ export function GenerationTasksPage(): JSX.Element {
   const [loading, setLoading] = useState(false);
   const [selected, setSelected] = useState<AdminGenerationTask | null>(null);
 
-  const load = async (nextPage = 1): Promise<void> => {
+  const getFilters = (): AdminListQuery => form.getFieldsValue();
+
+  const load = async (nextPage = 1, nextPageSize = page.per_page): Promise<void> => {
     setLoading(true);
     try {
-      setPage(await fetchGenerationTasks({ ...form.getFieldsValue(), page: nextPage }));
+      setPage(await fetchGenerationTasks({ ...getFilters(), page: nextPage, per_page: nextPageSize }));
     } catch (error) {
       message.error(getApiErrorMessage(error, '加载生成任务失败'));
     } finally {
@@ -30,6 +32,11 @@ export function GenerationTasksPage(): JSX.Element {
   useEffect(() => {
     void load();
   }, []);
+
+  const resetFilters = (): void => {
+    form.resetFields();
+    void load(1, page.per_page);
+  };
 
   const confirmRetry = (record: AdminGenerationTask): void => {
     Modal.confirm({
@@ -100,9 +107,12 @@ export function GenerationTasksPage(): JSX.Element {
           <Form.Item name="date_to" label="结束日期">
             <Input allowClear placeholder="YYYY-MM-DD" style={{ width: 140 }} />
           </Form.Item>
-          <Button type="primary" htmlType="submit">
-            查询
-          </Button>
+          <Space>
+            <Button type="primary" htmlType="submit">
+              查询
+            </Button>
+            <Button onClick={resetFilters}>重置</Button>
+          </Space>
         </Form>
 
         <Table
@@ -113,7 +123,8 @@ export function GenerationTasksPage(): JSX.Element {
             current: page.current_page,
             total: page.total,
             pageSize: page.per_page,
-            onChange: (nextPage) => void load(nextPage)
+            showSizeChanger: true,
+            onChange: (nextPage, nextPageSize) => void load(nextPage, nextPageSize)
           }}
           columns={[
             { title: 'ID', dataIndex: 'id', width: 90 },

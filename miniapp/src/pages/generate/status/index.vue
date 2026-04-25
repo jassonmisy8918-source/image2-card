@@ -16,6 +16,7 @@
       <button class="secondary-button" :loading="loading" :disabled="loading || !taskId" @tap="refresh">
         {{ configStore.config.status.refresh_text }}
       </button>
+      <button class="secondary-button" @tap="goHistory">查看任务列表</button>
     </view>
 
     <view class="section card stack">
@@ -54,16 +55,19 @@
         <button class="primary-button" @tap="saveImages">{{ configStore.config.result.save_button_text }}</button>
         <button class="secondary-button" open-type="share">{{ configStore.config.result.share_button_text }}</button>
         <button class="secondary-button" @tap="regenerate">{{ configStore.config.result.regenerate_button_text }}</button>
+        <button class="secondary-button" @tap="goHistory">查看任务列表</button>
       </view>
     </view>
 
     <view v-else-if="showRetrySection" class="section stack">
       <button class="primary-button" :loading="retrying" :disabled="!canRetry" @tap="retryTask">重新生成</button>
+      <button class="secondary-button" @tap="goHistory">返回任务列表</button>
       <text class="meta-text">失败任务可直接重试，系统会创建新的生成任务。</text>
     </view>
     <view v-else class="section card stack">
       <text class="title-sm">{{ waitingTitle }}</text>
       <text class="meta-text">{{ waitingDescription }}</text>
+      <button class="secondary-button compact-button" @tap="goHistory">返回任务列表</button>
     </view>
   </view>
 </template>
@@ -246,6 +250,10 @@ function regenerate() {
   uni.switchTab({ url: '/pages/generate/upload/index' });
 }
 
+function goHistory() {
+  uni.switchTab({ url: '/pages/history/index' });
+}
+
 async function retryTask() {
   if (!canRetry.value) {
     uni.showToast({ title: '当前任务暂不能重试', icon: 'none' });
@@ -256,6 +264,7 @@ async function retryTask() {
   try {
     const result = await retryGeneration(taskId.value);
     const nextTaskId = result.task?.id ? String(result.task.id) : taskId.value;
+    uni.showToast({ title: '已提交重试任务', icon: 'success' });
     uni.redirectTo({ url: `/pages/generate/status/index?id=${nextTaskId}` });
   } catch {
     uni.showToast({ title: '重试失败，请稍后再试', icon: 'none' });

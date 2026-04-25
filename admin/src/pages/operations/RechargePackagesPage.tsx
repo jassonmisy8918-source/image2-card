@@ -17,10 +17,10 @@ export function RechargePackagesPage(): JSX.Element {
   const [saving, setSaving] = useState(false);
   const [editing, setEditing] = useState<RechargePackage | null>(null);
 
-  const load = async (nextPage = 1): Promise<void> => {
+  const load = async (nextPage = 1, nextPageSize = page.per_page): Promise<void> => {
     setLoading(true);
     try {
-      setPage(await fetchRechargePackages({ page: nextPage }));
+      setPage(await fetchRechargePackages({ page: nextPage, per_page: nextPageSize }));
     } catch (error) {
       message.error(getApiErrorMessage(error, '加载充值套餐失败'));
     } finally {
@@ -155,7 +155,8 @@ export function RechargePackagesPage(): JSX.Element {
             current: page.current_page,
             total: page.total,
             pageSize: page.per_page,
-            onChange: (nextPage) => void load(nextPage)
+            showSizeChanger: true,
+            onChange: (nextPage, nextPageSize) => void load(nextPage, nextPageSize)
           }}
           columns={[
             { title: 'ID', dataIndex: 'id', width: 80 },

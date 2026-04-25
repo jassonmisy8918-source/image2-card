@@ -16,6 +16,7 @@ import type {
 import { http } from './http';
 
 type RawRecord = Record<string, unknown>;
+type QueryParams = Record<string, string | number>;
 
 interface ItemsEnvelope<T> {
   items?: T[];
@@ -25,10 +26,25 @@ interface ItemsEnvelope<T> {
   per_page?: number;
 }
 
-function cleanParams(params?: AdminListQuery): Record<string, string | number> {
+function normalizeParamValue(value: unknown): string | number | undefined {
+  if (typeof value === 'string') {
+    const trimmed = value.trim();
+    return trimmed ? trimmed : undefined;
+  }
+
+  if (typeof value === 'number') {
+    return Number.isFinite(value) ? value : undefined;
+  }
+
+  return undefined;
+}
+
+function cleanParams(params?: AdminListQuery): QueryParams {
   return Object.fromEntries(
-    Object.entries(params ?? {}).filter(([, value]) => value !== undefined && value !== null && value !== '')
-  ) as Record<string, string | number>;
+    Object.entries(params ?? {})
+      .map(([key, value]) => [key, normalizeParamValue(value)] as const)
+      .filter(([, value]) => value !== undefined)
+  ) as QueryParams;
 }
 
 function asRecord(value: unknown): RawRecord {
@@ -243,6 +259,15 @@ async function fetchPage<T>(
   return normalizePage(response.data.data, normalizeItem);
 }
 
+async function exportPage(url: string, params?: AdminListQuery): Promise<Blob> {
+  const response = await http.get<Blob>(url, {
+    params: cleanParams(params),
+    responseType: 'blob'
+  });
+
+  return response.data;
+}
+
 export function fetchRechargePackages(params?: AdminListQuery): Promise<PaginatedData<RechargePackage>> {
   return fetchPage<RechargePackage>('/recharge-packages', params, normalizeRechargePackage);
 }
@@ -260,6 +285,10 @@ export async function saveRechargePackage(
 
 export function fetchOrders(params?: AdminListQuery): Promise<PaginatedData<AdminOrder>> {
   return fetchPage<AdminOrder>('/orders', params, normalizeOrder);
+}
+
+export function exportOrders(params?: AdminListQuery): Promise<Blob> {
+  return exportPage('/orders/export', params);
 }
 
 export async function fetchOrder(orderId: number | string): Promise<AdminOrder> {
@@ -319,8 +348,16 @@ export function fetchDiamondLedgers(params?: AdminListQuery): Promise<PaginatedD
   return fetchPage<AdminDiamondLedger>('/diamond-ledgers', params, normalizeDiamondLedger);
 }
 
+export function exportDiamondLedgers(params?: AdminListQuery): Promise<Blob> {
+  return exportPage('/diamond-ledgers/export', params);
+}
+
 export function fetchRewardRecords(params?: AdminListQuery): Promise<PaginatedData<AdminRewardRecord>> {
   return fetchPage<AdminRewardRecord>('/reward-records', params, normalizeRewardRecord);
+}
+
+export function exportRewardRecords(params?: AdminListQuery): Promise<Blob> {
+  return exportPage('/reward-records/export', params);
 }
 
 export function fetchAiCallLogs(params?: AdminListQuery): Promise<PaginatedData<AdminAiCallLog>> {
@@ -329,4 +366,8 @@ export function fetchAiCallLogs(params?: AdminListQuery): Promise<PaginatedData<
 
 export function fetchAdminOperationLogs(params?: AdminListQuery): Promise<PaginatedData<AdminOperationLog>> {
   return fetchPage<AdminOperationLog>('/admin-operation-logs', params, normalizeAdminOperationLog);
+}
+
+export function exportAdminOperationLogs(params?: AdminListQuery): Promise<Blob> {
+  return exportPage('/admin-operation-logs/export', params);
 }

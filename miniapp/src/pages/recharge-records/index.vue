@@ -4,6 +4,11 @@
       <text class="page-title">{{ configStore.config.records.recharge_title }}</text>
       <text class="page-subtitle">所有成功到账的充值记录</text>
     </view>
+    <view v-if="syncNotice" class="card stack sync-notice">
+      <text class="title-sm">{{ syncNotice }}</text>
+      <text class="meta-text">记录来自后端接口，若刚支付完成仍未出现，请稍后重新加载。</text>
+      <button class="secondary-button compact-button" @tap="loadItems">刷新记录</button>
+    </view>
 
     <view v-if="loading" class="card section">
       <text class="meta-text">充值记录加载中...</text>
@@ -30,6 +35,7 @@
 
 <script setup lang="ts">
 import { onMounted, ref } from 'vue';
+import { onLoad } from '@dcloudio/uni-app';
 
 import { fetchRechargeRecords } from '@/api';
 import EmptyState from '@/components/EmptyState.vue';
@@ -40,6 +46,13 @@ const configStore = useConfigStore();
 const items = ref<RechargeRecord[]>([]);
 const loading = ref(true);
 const errorText = ref('');
+const syncNotice = ref('');
+
+onLoad((query) => {
+  if (query?.fromPayment === 'success') {
+    syncNotice.value = '支付结果已返回，正在展示后端同步后的充值记录';
+  }
+});
 
 onMounted(() => {
   void configStore.loadConfig();
@@ -82,5 +95,9 @@ function formatAmount(item: RechargeRecord): string {
 
 .record-meta {
   margin-top: 16rpx;
+}
+
+.sync-notice {
+  margin-top: 32rpx;
 }
 </style>

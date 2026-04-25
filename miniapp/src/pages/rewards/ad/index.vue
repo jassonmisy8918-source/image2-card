@@ -20,6 +20,23 @@
       <button v-if="profileError" class="secondary-button compact-button" @tap="loadProfile">重新加载配置</button>
     </view>
 
+    <view class="section card stack">
+      <view class="row-between">
+        <text class="title-sm">奖励规则</text>
+        <text class="status-pill status-pill--warning">后端配置</text>
+      </view>
+      <template v-if="profileLoading">
+        <text class="meta-text">规则加载中...</text>
+      </template>
+      <view v-else-if="profileError" class="stack">
+        <EmptyState :text="profileError" />
+        <button class="secondary-button compact-button" @tap="loadProfile">重新加载规则</button>
+      </view>
+      <template v-else>
+        <text v-for="rule in adRules" :key="rule" class="meta-text">{{ rule }}</text>
+      </template>
+    </view>
+
     <view class="section stack">
       <text class="section-title">{{ configStore.config.records.reward_title }}</text>
       <view v-if="recordsLoading" class="card">
@@ -73,6 +90,30 @@ const adUnitId = computed(() => profile.value?.adUnitId ?? '');
 const rewardDiamonds = computed(() => Number(profile.value?.rewardDiamonds ?? 0));
 const dailyLimit = computed(() => Number(profile.value?.dailyLimit ?? 0));
 const todayClaimed = computed(() => Number(profile.value?.todayClaimed ?? 0));
+const adRules = computed(() => {
+  const backendRules = profile.value?.rules?.filter((rule) => rule.trim().length > 0) ?? [];
+  if (backendRules.length) {
+    return backendRules;
+  }
+
+  if (!profile.value) {
+    return [];
+  }
+
+  const rules = ['完整观看激励视频后，由后端校验并发放奖励。'];
+  rules.push(
+    rewardDiamonds.value > 0
+      ? `每次完成可获得 ${rewardDiamonds.value} ${configStore.diamondUnit}，实际到账以后端记录为准。`
+      : '每次奖励数量以后端 profile 配置为准，页面不预设固定奖励。'
+  );
+  rules.push(
+    dailyLimit.value > 0
+      ? `每日最多可领取 ${dailyLimit.value} 次，剩余次数以后端 profile 为准。`
+      : '每日次数限制以后端 profile 为准。'
+  );
+
+  return rules;
+});
 const canWatch = computed(() => {
   if (!profile.value) {
     return false;

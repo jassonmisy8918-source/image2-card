@@ -4,6 +4,11 @@
       <text class="page-title">{{ configStore.config.records.orders_title }}</text>
       <text class="page-subtitle">查看充值订单状态和支付结果</text>
     </view>
+    <view v-if="syncNotice" class="card stack sync-notice">
+      <text class="title-sm">{{ syncNotice }}</text>
+      <text class="meta-text">订单状态以后端同步结果为准，若状态仍未更新可稍后刷新。</text>
+      <button class="secondary-button compact-button" @tap="loadItems">刷新订单</button>
+    </view>
 
     <view v-if="loading" class="card section">
       <text class="meta-text">订单加载中...</text>
@@ -35,6 +40,7 @@
 
 <script setup lang="ts">
 import { onMounted, ref } from 'vue';
+import { onLoad } from '@dcloudio/uni-app';
 
 import { fetchOrders } from '@/api';
 import EmptyState from '@/components/EmptyState.vue';
@@ -45,6 +51,15 @@ const configStore = useConfigStore();
 const items = ref<OrderRecord[]>([]);
 const loading = ref(true);
 const errorText = ref('');
+const syncNotice = ref('');
+
+onLoad((query) => {
+  if (query?.fromPayment === 'failed') {
+    syncNotice.value = '支付未完成，正在展示后端订单同步状态';
+  } else if (query?.fromPayment === 'pending') {
+    syncNotice.value = '订单已创建，等待后端支付参数和订单状态同步';
+  }
+});
 
 onMounted(() => {
   void configStore.loadConfig();
@@ -108,5 +123,9 @@ function goRecharge() {
   flex-direction: column;
   gap: 8rpx;
   margin-top: 16rpx;
+}
+
+.sync-notice {
+  margin-top: 32rpx;
 }
 </style>
