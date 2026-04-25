@@ -9,6 +9,12 @@ import type { WechatPayCertificateDownloadResult, WechatPayConfig, WechatPayConf
 
 import { normalizeOptionalString } from './formHelpers';
 
+const MASKED_PEM_VALUE = '[configured_pem]';
+
+function editablePrivateKeyPath(config: WechatPayConfig): string | undefined {
+  return config.private_key_path && config.private_key_path !== MASKED_PEM_VALUE ? config.private_key_path : undefined;
+}
+
 export function WechatPayConfigPage(): JSX.Element {
   const [form] = Form.useForm<WechatPayConfigPayload>();
   const [saving, setSaving] = useState(false);
@@ -32,7 +38,7 @@ export function WechatPayConfigPage(): JSX.Element {
           app_id: config.app_id,
           api_v3_key: undefined,
           certificate_serial_no: config.certificate_serial_no ?? undefined,
-          private_key_path: config.private_key_path ?? undefined,
+          private_key_path: editablePrivateKeyPath(config),
           platform_certificate_path: config.platform_certificate_path ?? undefined,
           notify_url: config.notify_url,
           is_enabled: config.is_enabled
@@ -67,7 +73,7 @@ export function WechatPayConfigPage(): JSX.Element {
         app_id: config.app_id,
         api_v3_key: undefined,
         certificate_serial_no: config.certificate_serial_no ?? undefined,
-        private_key_path: config.private_key_path ?? undefined,
+        private_key_path: editablePrivateKeyPath(config),
         platform_certificate_path: config.platform_certificate_path ?? undefined,
         notify_url: config.notify_url,
         is_enabled: config.is_enabled
@@ -129,6 +135,9 @@ export function WechatPayConfigPage(): JSX.Element {
                   API v3 Key: <Tag color={savedConfig.has_api_v3_key ? 'success' : 'warning'}>{savedConfig.has_api_v3_key ? '已保存到服务端' : '未保存'}</Tag>
                 </span>
                 <span>
+                  商户私钥: <Tag color={savedConfig.has_private_key ? 'success' : 'warning'}>{savedConfig.has_private_key ? '已配置' : '未配置'}</Tag>
+                </span>
+                <span>
                   平台证书: <Tag color={savedConfig.platform_certificate_path ? 'success' : 'warning'}>{savedConfig.platform_certificate_path ? '已配置' : '未配置'}</Tag>
                 </span>
               </Space>
@@ -165,7 +174,11 @@ export function WechatPayConfigPage(): JSX.Element {
           <Form.Item name="certificate_serial_no" label="商户证书序列号">
             <Input />
           </Form.Item>
-          <Form.Item name="private_key_path" label="商户私钥路径">
+          <Form.Item
+            name="private_key_path"
+            label="商户私钥路径/PEM"
+            extra="留空表示不覆盖已保存的私钥；如果服务端保存的是 PEM 明文，回显时只显示已配置状态，不写回表单。"
+          >
             <Input placeholder="/secure/path/apiclient_key.pem" />
           </Form.Item>
           <Form.Item name="platform_certificate_path" label="平台证书路径/PEM">

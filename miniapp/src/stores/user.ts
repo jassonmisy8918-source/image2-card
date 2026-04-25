@@ -2,6 +2,7 @@ import { defineStore } from 'pinia';
 
 import { fetchBalance } from '@/api';
 import { normalizeUserProfile } from '@/api/normalize';
+import { ENABLE_DEMO_FALLBACK } from '@/config/app';
 import type { BalanceOverview, UserProfile } from '@/types';
 
 import { useAuthStore } from './auth';
@@ -26,7 +27,15 @@ export const useUserStore = defineStore('user', {
     },
     async refreshBalance() {
       this.hydrateProfileFromSession();
-      this.balance = await fetchBalance();
+      try {
+        this.balance = await fetchBalance();
+      } catch (error) {
+        if (!ENABLE_DEMO_FALLBACK) {
+          throw error;
+        }
+
+        this.balance ??= { diamonds: this.profile?.diamondBalance ?? 1280 };
+      }
       return this.balance;
     }
   }

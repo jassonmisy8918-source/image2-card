@@ -165,13 +165,18 @@ class ConfigService
             'mch_id' => $payload['mch_id'],
             'app_id' => $payload['app_id'],
             'certificate_serial_no' => $payload['certificate_serial_no'] ?? null,
-            'private_key_path' => $payload['private_key_path'] ?? null,
             'notify_url' => $payload['notify_url'],
             'is_enabled' => (bool) ($payload['is_enabled'] ?? false),
         ];
 
         if (! empty($payload['api_v3_key'])) {
             $data['api_v3_key_encrypted'] = Crypt::encryptString((string) $payload['api_v3_key']);
+        }
+
+        if (array_key_exists('private_key_path', $payload)) {
+            $data['private_key_path'] = $payload['private_key_path'] ?? null;
+        } elseif ($existing?->private_key_path) {
+            $data['private_key_path'] = $existing->private_key_path;
         }
 
         $config = WechatPayConfig::query()->updateOrCreate(['id' => $existing?->id], $data);
@@ -276,17 +281,17 @@ class ConfigService
     private function defaultMiniappConfig(): array
     {
         return [
-            'app_name' => 'AI绘图',
-            'security_note' => '小程序只调用后端接口，AI Key、COS Secret、微信支付密钥都保存在服务端。',
+            'app_name' => 'AI 绘图',
+            'security_note' => '小程序只调用后端公开接口，密钥、签名和支付配置均由服务端管理。',
             'login' => [
-                'title' => 'AI绘图',
+                'title' => 'AI 绘图',
                 'subtitle' => '微信登录后即可创作头像、写真和证件照。',
                 'button_text' => '微信一键登录',
             ],
             'home' => [
-                'title' => 'AI绘图',
-                'hero_title' => '一键生成专属头像',
-                'hero_subtitle' => '上传照片，选择模板，快速出图',
+                'title' => 'AI 绘图',
+                'hero_title' => 'AI 创作让想象变为现实',
+                'hero_subtitle' => '上传照片，选择模板，快速生成专属图片',
                 'hero_cta' => '开始创作',
                 'category_title' => '分类入口',
                 'category_all_text' => '全部',
@@ -296,8 +301,8 @@ class ConfigService
             'create' => [
                 'title' => '开始创作',
                 'subtitle' => '上传原图，选择模板，生成专属图片',
-                'upload_text' => '上传原图',
-                'template_label' => '当前模板',
+                'upload_text' => '点击上传图片',
+                'template_label' => '选用图片类型',
                 'template_placeholder' => '请选择模板',
                 'template_hint' => '从分类或模板详情进入后会自动带入模板',
                 'template_id_placeholder' => '模板 ID',
@@ -305,7 +310,7 @@ class ConfigService
                 'price_prefix' => '本次生成需要',
                 'submit_text' => '立即生成',
                 'missing_template_toast' => '请选择模板',
-                'missing_upload_toast' => '请先上传原图',
+                'missing_upload_toast' => '请先上传图片',
             ],
             'status' => [
                 'title' => '任务状态',
@@ -313,11 +318,86 @@ class ConfigService
                 'task_id_label' => '任务 ID',
                 'refresh_text' => '刷新',
             ],
+            'tabs' => [
+                'home' => '首页',
+                'category' => '分类',
+                'create' => '创作',
+                'tasks' => '任务',
+                'profile' => '我的',
+            ],
             'units' => [
                 'diamond' => '钻石',
             ],
             'features' => [
                 'show_center_create_tab' => true,
+            ],
+            'recharge' => [
+                'title' => '充值中心',
+                'subtitle' => '选择套餐后使用微信支付完成充值',
+                'balance_subtitle' => '当前钻石余额',
+                'balance_loading_text' => '余额加载中...',
+                'balance_unavailable_text' => '余额暂不可用',
+                'payment_title' => '支付方式',
+                'payment_security_text' => '支付参数由后端返回，小程序不保存微信支付密钥。',
+                'records_button_text' => '查看记录',
+                'pay_button_text' => '立即支付',
+                'payment_method_text' => '微信支付',
+            ],
+            'reward' => [
+                'ad_title' => '看广告领钻石',
+                'ad_subtitle' => '观看完整激励视频后领取钻石奖励',
+                'video_title' => '激励视频',
+                'rules_title' => '奖励规则',
+                'backend_config_badge' => '后端配置',
+                'watch_button_text' => '立即观看',
+                'claim_success_text' => '奖励已发放',
+            ],
+            'invite' => [
+                'title' => '邀请好友',
+                'subtitle' => '复制邀请码分享给好友，好友注册后获得奖励',
+                'code_label' => '我的邀请码',
+                'copy_button_text' => '复制邀请码',
+                'rules_title' => '邀请奖励规则',
+                'records_title' => '邀请奖励记录',
+            ],
+            'result' => [
+                'title' => '生成结果',
+                'detail_title' => '任务详情',
+                'no_images_text' => '生成完成，但后端暂未返回图片地址',
+                'save_button_text' => '保存图片',
+                'share_button_text' => '分享',
+                'regenerate_button_text' => '再来一张',
+                'task_list_button_text' => '查看任务列表',
+                'retry_button_text' => '重新生成',
+                'back_history_text' => '返回任务列表',
+            ],
+            'records' => [
+                'history_title' => '任务',
+                'history_subtitle' => '查看生成进度和历史结果',
+                'orders_title' => '订单记录',
+                'orders_subtitle' => '查看充值订单状态和支付结果',
+                'wallet_title' => '钻石流水',
+                'wallet_subtitle' => '充值、消费、奖励和退款都会记录在这里',
+                'recharge_title' => '充值记录',
+                'recharge_subtitle' => '所有成功到账的充值记录',
+                'reward_title' => '奖励记录',
+                'loading_text' => '记录加载中...',
+                'reload_text' => '重新加载',
+                'empty_text' => '暂无记录',
+            ],
+            'profile' => [
+                'balance_title' => '钻石余额',
+                'recharge_button_text' => '充值',
+                'service_title' => '我的服务',
+                'invite_banner_title' => '邀请好友得钻石',
+                'invite_banner_cta' => '去邀请',
+                'invite_banner_loading_text' => '邀请奖励加载中',
+                'menu_generation_history' => '生成历史',
+                'menu_orders' => '订单记录',
+                'menu_recharge_records' => '充值记录',
+                'menu_ad_rewards' => '广告奖励',
+                'menu_invite' => '邀请好友',
+                'menu_wallet' => '钻石流水',
             ],
         ];
     }
@@ -329,8 +409,15 @@ class ConfigService
         $home = $this->arrayValue($config['home'] ?? null);
         $create = $this->arrayValue($config['create'] ?? null);
         $status = $this->arrayValue($config['status'] ?? null);
+        $tabs = $this->arrayValue($config['tabs'] ?? null);
         $units = $this->arrayValue($config['units'] ?? null);
         $features = $this->arrayValue($config['features'] ?? null);
+        $recharge = $this->arrayValue($config['recharge'] ?? null);
+        $reward = $this->arrayValue($config['reward'] ?? null);
+        $invite = $this->arrayValue($config['invite'] ?? null);
+        $result = $this->arrayValue($config['result'] ?? null);
+        $records = $this->arrayValue($config['records'] ?? null);
+        $profile = $this->arrayValue($config['profile'] ?? null);
 
         return [
             'app_name' => $this->stringValue($config['app_name'] ?? null, $default['app_name']),
@@ -370,6 +457,13 @@ class ConfigService
                 'task_id_label' => $this->stringValue($status['task_id_label'] ?? null, $default['status']['task_id_label']),
                 'refresh_text' => $this->stringValue($status['refresh_text'] ?? null, $default['status']['refresh_text']),
             ],
+            'tabs' => [
+                'home' => $this->stringValue($tabs['home'] ?? null, $default['tabs']['home']),
+                'category' => $this->stringValue($tabs['category'] ?? null, $default['tabs']['category']),
+                'create' => $this->stringValue($tabs['create'] ?? null, $default['tabs']['create']),
+                'tasks' => $this->stringValue($tabs['tasks'] ?? null, $default['tabs']['tasks']),
+                'profile' => $this->stringValue($tabs['profile'] ?? null, $default['tabs']['profile']),
+            ],
             'units' => [
                 'diamond' => $this->stringValue($units['diamond'] ?? null, $default['units']['diamond']),
             ],
@@ -377,6 +471,74 @@ class ConfigService
                 'show_center_create_tab' => is_bool($features['show_center_create_tab'] ?? null)
                     ? $features['show_center_create_tab']
                     : $default['features']['show_center_create_tab'],
+            ],
+            'recharge' => [
+                'title' => $this->stringValue($recharge['title'] ?? null, $default['recharge']['title']),
+                'subtitle' => $this->stringValue($recharge['subtitle'] ?? null, $default['recharge']['subtitle']),
+                'balance_subtitle' => $this->stringValue($recharge['balance_subtitle'] ?? null, $default['recharge']['balance_subtitle']),
+                'balance_loading_text' => $this->stringValue($recharge['balance_loading_text'] ?? null, $default['recharge']['balance_loading_text']),
+                'balance_unavailable_text' => $this->stringValue($recharge['balance_unavailable_text'] ?? null, $default['recharge']['balance_unavailable_text']),
+                'payment_title' => $this->stringValue($recharge['payment_title'] ?? null, $default['recharge']['payment_title']),
+                'payment_security_text' => $this->stringValue($recharge['payment_security_text'] ?? null, $default['recharge']['payment_security_text']),
+                'records_button_text' => $this->stringValue($recharge['records_button_text'] ?? null, $default['recharge']['records_button_text']),
+                'pay_button_text' => $this->stringValue($recharge['pay_button_text'] ?? null, $default['recharge']['pay_button_text']),
+                'payment_method_text' => $this->stringValue($recharge['payment_method_text'] ?? null, $default['recharge']['payment_method_text']),
+            ],
+            'reward' => [
+                'ad_title' => $this->stringValue($reward['ad_title'] ?? null, $default['reward']['ad_title']),
+                'ad_subtitle' => $this->stringValue($reward['ad_subtitle'] ?? null, $default['reward']['ad_subtitle']),
+                'video_title' => $this->stringValue($reward['video_title'] ?? null, $default['reward']['video_title']),
+                'rules_title' => $this->stringValue($reward['rules_title'] ?? null, $default['reward']['rules_title']),
+                'backend_config_badge' => $this->stringValue($reward['backend_config_badge'] ?? null, $default['reward']['backend_config_badge']),
+                'watch_button_text' => $this->stringValue($reward['watch_button_text'] ?? null, $default['reward']['watch_button_text']),
+                'claim_success_text' => $this->stringValue($reward['claim_success_text'] ?? null, $default['reward']['claim_success_text']),
+            ],
+            'invite' => [
+                'title' => $this->stringValue($invite['title'] ?? null, $default['invite']['title']),
+                'subtitle' => $this->stringValue($invite['subtitle'] ?? null, $default['invite']['subtitle']),
+                'code_label' => $this->stringValue($invite['code_label'] ?? null, $default['invite']['code_label']),
+                'copy_button_text' => $this->stringValue($invite['copy_button_text'] ?? null, $default['invite']['copy_button_text']),
+                'rules_title' => $this->stringValue($invite['rules_title'] ?? null, $default['invite']['rules_title']),
+                'records_title' => $this->stringValue($invite['records_title'] ?? null, $default['invite']['records_title']),
+            ],
+            'result' => [
+                'title' => $this->stringValue($result['title'] ?? null, $default['result']['title']),
+                'detail_title' => $this->stringValue($result['detail_title'] ?? null, $default['result']['detail_title']),
+                'no_images_text' => $this->stringValue($result['no_images_text'] ?? null, $default['result']['no_images_text']),
+                'save_button_text' => $this->stringValue($result['save_button_text'] ?? null, $default['result']['save_button_text']),
+                'share_button_text' => $this->stringValue($result['share_button_text'] ?? null, $default['result']['share_button_text']),
+                'regenerate_button_text' => $this->stringValue($result['regenerate_button_text'] ?? null, $default['result']['regenerate_button_text']),
+                'task_list_button_text' => $this->stringValue($result['task_list_button_text'] ?? null, $default['result']['task_list_button_text']),
+                'retry_button_text' => $this->stringValue($result['retry_button_text'] ?? null, $default['result']['retry_button_text']),
+                'back_history_text' => $this->stringValue($result['back_history_text'] ?? null, $default['result']['back_history_text']),
+            ],
+            'records' => [
+                'history_title' => $this->stringValue($records['history_title'] ?? null, $default['records']['history_title']),
+                'history_subtitle' => $this->stringValue($records['history_subtitle'] ?? null, $default['records']['history_subtitle']),
+                'orders_title' => $this->stringValue($records['orders_title'] ?? null, $default['records']['orders_title']),
+                'orders_subtitle' => $this->stringValue($records['orders_subtitle'] ?? null, $default['records']['orders_subtitle']),
+                'wallet_title' => $this->stringValue($records['wallet_title'] ?? null, $default['records']['wallet_title']),
+                'wallet_subtitle' => $this->stringValue($records['wallet_subtitle'] ?? null, $default['records']['wallet_subtitle']),
+                'recharge_title' => $this->stringValue($records['recharge_title'] ?? null, $default['records']['recharge_title']),
+                'recharge_subtitle' => $this->stringValue($records['recharge_subtitle'] ?? null, $default['records']['recharge_subtitle']),
+                'reward_title' => $this->stringValue($records['reward_title'] ?? null, $default['records']['reward_title']),
+                'loading_text' => $this->stringValue($records['loading_text'] ?? null, $default['records']['loading_text']),
+                'reload_text' => $this->stringValue($records['reload_text'] ?? null, $default['records']['reload_text']),
+                'empty_text' => $this->stringValue($records['empty_text'] ?? null, $default['records']['empty_text']),
+            ],
+            'profile' => [
+                'balance_title' => $this->stringValue($profile['balance_title'] ?? null, $default['profile']['balance_title']),
+                'recharge_button_text' => $this->stringValue($profile['recharge_button_text'] ?? null, $default['profile']['recharge_button_text']),
+                'service_title' => $this->stringValue($profile['service_title'] ?? null, $default['profile']['service_title']),
+                'invite_banner_title' => $this->stringValue($profile['invite_banner_title'] ?? null, $default['profile']['invite_banner_title']),
+                'invite_banner_cta' => $this->stringValue($profile['invite_banner_cta'] ?? null, $default['profile']['invite_banner_cta']),
+                'invite_banner_loading_text' => $this->stringValue($profile['invite_banner_loading_text'] ?? null, $default['profile']['invite_banner_loading_text']),
+                'menu_generation_history' => $this->stringValue($profile['menu_generation_history'] ?? null, $default['profile']['menu_generation_history']),
+                'menu_orders' => $this->stringValue($profile['menu_orders'] ?? null, $default['profile']['menu_orders']),
+                'menu_recharge_records' => $this->stringValue($profile['menu_recharge_records'] ?? null, $default['profile']['menu_recharge_records']),
+                'menu_ad_rewards' => $this->stringValue($profile['menu_ad_rewards'] ?? null, $default['profile']['menu_ad_rewards']),
+                'menu_invite' => $this->stringValue($profile['menu_invite'] ?? null, $default['profile']['menu_invite']),
+                'menu_wallet' => $this->stringValue($profile['menu_wallet'] ?? null, $default['profile']['menu_wallet']),
             ],
         ];
     }

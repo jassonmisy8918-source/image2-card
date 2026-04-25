@@ -20,9 +20,14 @@ class GenerationController extends Controller
             'image_type_id' => ['required', 'integer'],
             'upload_id' => ['nullable', 'integer'],
             'input_params' => ['nullable', 'array'],
+            'input_params.count' => ['nullable', 'integer', 'in:1,2,4'],
         ]);
 
         $imageType = ImageType::query()->findOrFail($data['image_type_id']);
+        if (! $imageType->is_enabled) {
+            abort(404);
+        }
+
         $upload = isset($data['upload_id']) ? Upload::query()->findOrFail($data['upload_id']) : null;
 
         if ($upload !== null && (int) $upload->user_id !== (int) $request->user()->id) {

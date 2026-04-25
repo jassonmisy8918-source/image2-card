@@ -1,7 +1,8 @@
-import { API_BASE_URL } from '@/config/app';
+import { API_BASE_URL, ENABLE_DEMO_FALLBACK } from '@/config/app';
 import { AUTH_SESSION_KEY } from '@/constants/storage';
 import type { AuthSession } from '@/types';
 
+import { createDemoUpload } from './demo';
 import { normalizeAuthSession, normalizeApiValue, readSessionToken } from './normalize';
 
 export function uploadImage(filePath: string): Promise<Record<string, unknown>> {
@@ -19,10 +20,22 @@ export function uploadImage(filePath: string): Promise<Record<string, unknown>> 
         try {
           resolve(normalizeApiValue(JSON.parse(response.data)) as Record<string, unknown>);
         } catch (error) {
+          if (ENABLE_DEMO_FALLBACK) {
+            resolve(createDemoUpload(filePath));
+            return;
+          }
+
           reject(error);
         }
       },
-      fail: reject
+      fail: (error) => {
+        if (ENABLE_DEMO_FALLBACK) {
+          resolve(createDemoUpload(filePath));
+          return;
+        }
+
+        reject(error);
+      }
     });
   });
 }

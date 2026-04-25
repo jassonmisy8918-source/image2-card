@@ -289,6 +289,48 @@ class AdminCoreApiTest extends TestCase
         $this->assertSame('generated', $config->upload_dir);
     }
 
+    public function test_wechat_miniapp_config_encrypts_masks_and_preserves_empty_app_secret(): void
+    {
+        $response = $this->withAdminToken()->putJson('/admin/configs/wechat-miniapp', [
+            'app_id' => 'wx1234567890abcdef',
+            'app_secret' => 'miniapp-secret',
+            'is_enabled' => true,
+            'allow_mock_login' => false,
+        ]);
+
+        $response
+            ->assertOk()
+            ->assertJsonPath('data.config.app_id', 'wx1234567890abcdef')
+            ->assertJsonPath('data.config.has_app_secret', true)
+            ->assertJsonMissing(['app_secret' => 'miniapp-secret']);
+
+        $record = SystemConfig::query()
+            ->where('config_group', 'wechat')
+            ->where('key', 'miniapp_auth')
+            ->firstOrFail();
+        $this->assertSame('miniapp-secret', Crypt::decryptString($record->value['app_secret_encrypted']));
+
+        $getResponse = $this->withAdminToken()->getJson('/admin/configs/wechat-miniapp');
+        $getResponse
+            ->assertOk()
+            ->assertJsonPath('data.config.has_app_secret', true)
+            ->assertJsonMissing(['app_secret' => 'miniapp-secret']);
+
+        $this->withAdminToken()->putJson('/admin/configs/wechat-miniapp', [
+            'app_id' => 'wxabcdef1234567890',
+            'app_secret' => '',
+            'is_enabled' => true,
+            'allow_mock_login' => true,
+        ])->assertOk()
+            ->assertJsonPath('data.config.app_id', 'wxabcdef1234567890')
+            ->assertJsonPath('data.config.has_app_secret', true);
+
+        $record->refresh();
+        $this->assertSame('miniapp-secret', Crypt::decryptString($record->value['app_secret_encrypted']));
+        $this->assertSame('wxabcdef1234567890', $record->value['app_id']);
+        $this->assertTrue($record->value['allow_mock_login']);
+    }
+
     public function test_wechat_pay_config_encrypts_masks_and_preserves_empty_api_v3_key(): void
     {
         $response = $this->withAdminToken()->putJson('/admin/configs/wechat-pay', [
@@ -321,7 +363,6 @@ class AdminCoreApiTest extends TestCase
             'app_id' => 'wx1234567890abcdef',
             'api_v3_key' => '',
             'certificate_serial_no' => 'CERT456',
-            'private_key_path' => '/secure/apiclient_key.pem',
             'notify_url' => 'https://api.example.com/api/wechat-pay/notify-v2',
             'is_enabled' => true,
         ])->assertOk()->assertJsonPath('data.config.has_api_v3_key', true);
@@ -329,6 +370,7 @@ class AdminCoreApiTest extends TestCase
         $config->refresh();
         $this->assertSame('wechat-pay-secret', Crypt::decryptString($config->api_v3_key_encrypted));
         $this->assertSame('CERT456', $config->certificate_serial_no);
+        $this->assertSame('/secure/apiclient_key.pem', $config->private_key_path);
     }
 
     public function test_wechat_ad_config_can_be_read_after_update(): void
@@ -364,6 +406,34 @@ class AdminCoreApiTest extends TestCase
                     'hero_title' => '后台可配置标题',
                     'hero_cta' => '立即创作',
                 ],
+                'tabs' => [
+                    'home' => '灵感',
+                    'profile' => '会员',
+                ],
+                'recharge' => [
+                    'title' => '会员充值',
+                    'pay_button_text' => '确认支付',
+                ],
+                'reward' => [
+                    'ad_title' => '广告奖励',
+                    'watch_button_text' => '观看领取',
+                ],
+                'invite' => [
+                    'title' => '邀请有礼',
+                    'copy_button_text' => '复制分享码',
+                ],
+                'result' => [
+                    'title' => '出图结果',
+                    'retry_button_text' => '再次尝试',
+                ],
+                'records' => [
+                    'orders_title' => '支付订单',
+                    'empty_text' => '暂时没有数据',
+                ],
+                'profile' => [
+                    'balance_title' => '我的钻石',
+                    'menu_wallet' => '账户流水',
+                ],
                 'features' => [
                     'show_center_create_tab' => false,
                 ],
@@ -375,6 +445,15 @@ class AdminCoreApiTest extends TestCase
             ->assertJsonPath('data.config.app_name', '品牌绘图')
             ->assertJsonPath('data.config.login.subtitle', '微信登录后即可创作头像、写真和证件照。')
             ->assertJsonPath('data.config.home.hero_title', '后台可配置标题')
+            ->assertJsonPath('data.config.tabs.home', '灵感')
+            ->assertJsonPath('data.config.tabs.category', '分类')
+            ->assertJsonPath('data.config.recharge.title', '会员充值')
+            ->assertJsonPath('data.config.recharge.payment_method_text', '微信支付')
+            ->assertJsonPath('data.config.reward.watch_button_text', '观看领取')
+            ->assertJsonPath('data.config.invite.copy_button_text', '复制分享码')
+            ->assertJsonPath('data.config.result.retry_button_text', '再次尝试')
+            ->assertJsonPath('data.config.records.empty_text', '暂时没有数据')
+            ->assertJsonPath('data.config.profile.menu_wallet', '账户流水')
             ->assertJsonPath('data.config.features.show_center_create_tab', false);
 
         $record = SystemConfig::query()
@@ -383,6 +462,8 @@ class AdminCoreApiTest extends TestCase
             ->firstOrFail();
 
         $this->assertSame('品牌绘图', $record->value['app_name']);
+        $this->assertSame('会员充值', $record->value['recharge']['title']);
+        $this->assertSame('账户流水', $record->value['profile']['menu_wallet']);
         $this->assertArrayNotHasKey('secret_key', $record->value);
 
         $this->withAdminToken()->putJson('/admin/configs/miniapp', [
@@ -403,6 +484,8 @@ class AdminCoreApiTest extends TestCase
             ->assertJsonPath('data.config.app_name', '品牌绘图')
             ->assertJsonPath('data.config.security_note', '密钥只保存在后台服务端。')
             ->assertJsonPath('data.config.home.hero_cta', '立即创作')
+            ->assertJsonPath('data.config.recharge.title', '会员充值')
+            ->assertJsonPath('data.config.profile.menu_wallet', '账户流水')
             ->assertJsonMissing(['secret_key' => 'must-not-be-accepted']);
     }
 

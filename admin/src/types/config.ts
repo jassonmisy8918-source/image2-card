@@ -60,6 +60,7 @@ export interface WechatPayConfig {
   notify_url: string;
   is_enabled: boolean;
   has_api_v3_key: boolean;
+  has_private_key?: boolean;
   created_at?: string;
   updated_at?: string;
 }
@@ -162,11 +163,86 @@ export interface MiniappRuntimeConfig {
     task_id_label: string;
     refresh_text: string;
   };
+  tabs: {
+    home: string;
+    category: string;
+    create: string;
+    tasks: string;
+    profile: string;
+  };
   units: {
     diamond: string;
   };
   features: {
     show_center_create_tab: boolean;
+  };
+  recharge: {
+    title: string;
+    subtitle: string;
+    balance_subtitle: string;
+    balance_loading_text: string;
+    balance_unavailable_text: string;
+    payment_title: string;
+    payment_security_text: string;
+    records_button_text: string;
+    pay_button_text: string;
+    payment_method_text: string;
+  };
+  reward: {
+    ad_title: string;
+    ad_subtitle: string;
+    video_title: string;
+    rules_title: string;
+    backend_config_badge: string;
+    watch_button_text: string;
+    claim_success_text: string;
+  };
+  invite: {
+    title: string;
+    subtitle: string;
+    code_label: string;
+    copy_button_text: string;
+    rules_title: string;
+    records_title: string;
+  };
+  result: {
+    title: string;
+    detail_title: string;
+    no_images_text: string;
+    save_button_text: string;
+    share_button_text: string;
+    regenerate_button_text: string;
+    task_list_button_text: string;
+    retry_button_text: string;
+    back_history_text: string;
+  };
+  records: {
+    history_title: string;
+    history_subtitle: string;
+    orders_title: string;
+    orders_subtitle: string;
+    wallet_title: string;
+    wallet_subtitle: string;
+    recharge_title: string;
+    recharge_subtitle: string;
+    reward_title: string;
+    loading_text: string;
+    reload_text: string;
+    empty_text: string;
+  };
+  profile: {
+    balance_title: string;
+    recharge_button_text: string;
+    service_title: string;
+    invite_banner_title: string;
+    invite_banner_cta: string;
+    invite_banner_loading_text: string;
+    menu_generation_history: string;
+    menu_orders: string;
+    menu_recharge_records: string;
+    menu_ad_rewards: string;
+    menu_invite: string;
+    menu_wallet: string;
   };
 }
 

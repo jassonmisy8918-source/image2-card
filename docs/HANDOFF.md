@@ -476,3 +476,27 @@ Known remaining gaps:
 - Admin catalog edit flows still need browser validation against a live backend.
 - Miniapp template navigation, preview image rendering, and selected-template handoff still need WeChat DevTools validation with real API data.
 - Full COS, AI, WeChat Pay, ad reward, and queue flows remain deferred to the server validation phase.
+
+## 2026-04-25 Miniapp update: offline fallback and local demo generation chain
+
+This pass only touched the miniapp API/store/page surfaces and this handoff note. It did not start WeChat DevTools, did not start Docker, and did not call real COS, AI, WeChat, payment, or backend services.
+
+- Miniapp catalog APIs now fall back to local demo categories and image templates when category/template requests fail, keeping the Figma-required home/category/detail structure populated for local demos.
+- Demo templates intentionally use local placeholder initials and Chinese copy only; no COS URL, AI key, WeChat secret, payment key, or signed object-storage data is embedded in the miniapp.
+- Upload failures now create a local demo upload record keyed by `uni` storage, so a selected local image can continue into generation without a real upload endpoint.
+- Generation create/query/retry/history APIs now support storage-backed `demo-task-*` records, allowing `home -> category -> detail -> upload -> status -> history` to complete locally after request failures.
+- The upload page now preserves non-numeric demo template IDs instead of coercing them to `NaN`, while still sending numeric IDs as numbers for normal backend data.
+- Home balance loading now keeps a safe local diamond fallback if the balance API is unavailable.
+
+Current non-Docker verification:
+
+```powershell
+git diff --check -- miniapp/src/api miniapp/src/stores miniapp/src/pages/generate/upload/index.vue docs/HANDOFF.md
+npm run typecheck
+```
+
+Known remaining gaps:
+
+- WeChat DevTools, H5 browser interaction, real image picker behavior, and tab navigation were not run on this laptop.
+- Docker/backend/COS/AI/WeChat interfaces were not called, so real upload, queue execution, generated image URLs, and persisted server history still need server and DevTools validation.
+- Git still reports LF-to-CRLF conversion warnings on touched miniapp files.

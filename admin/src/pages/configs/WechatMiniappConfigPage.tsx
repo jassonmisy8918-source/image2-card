@@ -13,6 +13,7 @@ export function WechatMiniappConfigPage(): JSX.Element {
   const [form] = Form.useForm<WechatMiniappConfigPayload>();
   const [saving, setSaving] = useState(false);
   const [savedConfig, setSavedConfig] = useState<WechatMiniappConfig | null>(null);
+  const [saveStatus, setSaveStatus] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -36,6 +37,7 @@ export function WechatMiniappConfigPage(): JSX.Element {
 
   const submit = async (values: WechatMiniappConfigPayload): Promise<void> => {
     setSaving(true);
+    setSaveStatus(null);
     setError(null);
 
     try {
@@ -53,6 +55,7 @@ export function WechatMiniappConfigPage(): JSX.Element {
         is_enabled: config.is_enabled,
         allow_mock_login: config.allow_mock_login
       });
+      setSaveStatus('微信小程序配置已保存');
       message.success('微信小程序配置已保存');
     } catch (saveError) {
       const errorMessage = getApiErrorMessage(saveError, '保存微信小程序配置失败');
@@ -66,6 +69,7 @@ export function WechatMiniappConfigPage(): JSX.Element {
   return (
     <PageCard title="微信小程序配置" description="配置服务端调用 jscode2session 所需的 AppID 和 AppSecret。">
       <Space direction="vertical" size="large" style={{ width: '100%' }}>
+        {saveStatus ? <Alert type="success" showIcon message={saveStatus} /> : null}
         {error ? <Alert type="error" showIcon message={error} /> : null}
         <Alert
           type="info"

@@ -60,6 +60,65 @@ class MiniappGenerationSecurityTest extends TestCase
         $this->assertDatabaseCount('generation_tasks', 0);
     }
 
+    public function test_generation_creation_multiplies_cost_by_generate_count(): void
+    {
+        Queue::fake();
+
+        [$token, $user] = $this->loginAndGetUser('count-cost-code');
+        $user->forceFill(['diamond_balance' => 100])->save();
+        $imageType = $this->createImageType(['price_diamonds' => 5]);
+
+        $this->withToken($token)->postJson('/api/generations', [
+            'image_type_id' => $imageType->id,
+            'input_params' => [
+                'count' => 4,
+            ],
+        ])->assertAccepted()
+            ->assertJsonPath('data.task.cost_diamonds', 20)
+            ->assertJsonPath('data.task.generateCount', 4);
+
+        $user->refresh();
+        $this->assertSame(80, $user->diamond_balance);
+        $this->assertDatabaseHas('diamond_ledgers', [
+            'user_id' => $user->id,
+            'type' => 'debit',
+            'amount' => -20,
+            'source_type' => 'generation_task',
+        ]);
+    }
+
+    public function test_generation_creation_rejects_invalid_generate_count(): void
+    {
+        Queue::fake();
+
+        [$token] = $this->loginAndGetUser('invalid-count-code');
+        $imageType = $this->createImageType();
+
+        $this->withToken($token)->postJson('/api/generations', [
+            'image_type_id' => $imageType->id,
+            'input_params' => [
+                'count' => 3,
+            ],
+        ])->assertStatus(422)
+            ->assertJsonValidationErrors(['input_params.count']);
+
+        $this->assertDatabaseCount('generation_tasks', 0);
+    }
+
+    public function test_generation_creation_rejects_disabled_image_type(): void
+    {
+        Queue::fake();
+
+        [$token] = $this->loginAndGetUser('disabled-type-code');
+        $imageType = $this->createImageType(['is_enabled' => false]);
+
+        $this->withToken($token)->postJson('/api/generations', [
+            'image_type_id' => $imageType->id,
+        ])->assertNotFound();
+
+        $this->assertDatabaseCount('generation_tasks', 0);
+    }
+
     public function test_generation_create_rolls_back_when_diamond_debit_fails(): void
     {
         Queue::fake();

@@ -22,18 +22,25 @@ class GenerationService
 
     public function create(User $user, ImageType $imageType, ?Upload $upload, array $payload): GenerationTask
     {
-        $task = DB::transaction(function () use ($user, $imageType, $upload, $payload): GenerationTask {
+        $generateCount = $this->resolveGenerateCount($payload);
+        $diamondsCost = (int) $imageType->price_diamonds * $generateCount;
+        $inputParams = is_array($payload['input_params'] ?? null) ? $payload['input_params'] : [];
+        $payload['input_params'] = array_merge($inputParams, [
+            'count' => $generateCount,
+        ]);
+
+        $task = DB::transaction(function () use ($user, $imageType, $upload, $payload, $diamondsCost): GenerationTask {
             $task = GenerationTask::query()->create([
                 'user_id' => $user->id,
                 'image_type_id' => $imageType->id,
                 'upload_id' => $upload?->id,
                 'status' => 'pending',
-                'diamonds_cost' => $imageType->price_diamonds,
+                'diamonds_cost' => $diamondsCost,
                 'prompt_snapshot' => $imageType->prompt_template,
                 'request_payload' => $payload,
             ]);
 
-            $this->diamonds->debit($user, (int) $imageType->price_diamonds, 'generation_task', (int) $task->id);
+            $this->diamonds->debit($user, $diamondsCost, 'generation_task', (int) $task->id);
             $task->forceFill(['status' => 'queued', 'queued_at' => now()])->save();
 
             return $task;
@@ -91,5 +98,13 @@ class GenerationService
         ProcessGenerationTask::dispatch((int) $task->id);
 
         return $task;
+    }
+
+    private function resolveGenerateCount(array $payload): int
+    {
+        $inputParams = is_array($payload['input_params'] ?? null) ? $payload['input_params'] : [];
+        $count = (int) ($inputParams['count'] ?? 1);
+
+        return in_array($count, [1, 2, 4], true) ? $count : 1;
     }
 }

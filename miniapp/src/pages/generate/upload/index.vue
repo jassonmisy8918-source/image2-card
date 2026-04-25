@@ -183,8 +183,8 @@ async function submitGeneration() {
     }
 
     const result = await createGeneration({
-      image_type_id: Number(imageTypeId.value),
-      upload_id: uploadId.value ? Number(uploadId.value) : undefined,
+      image_type_id: coercePayloadId(imageTypeId.value),
+      upload_id: uploadId.value ? coercePayloadId(uploadId.value) : undefined,
       input_params: {
         count: generateCount.value
       }
@@ -199,6 +199,10 @@ async function submitGeneration() {
 
 function goCategory() {
   uni.switchTab({ url: '/pages/category/index' });
+}
+
+function coercePayloadId(value: string): string | number {
+  return /^\d+$/.test(value) ? Number(value) : value;
 }
 </script>
 

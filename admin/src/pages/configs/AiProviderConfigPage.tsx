@@ -54,6 +54,16 @@ export function AiProviderConfigPage(): JSX.Element {
     setSaveError(null);
 
     try {
+      let extra: AiProviderConfigPayload['extra'];
+      try {
+        extra = parseJsonField(values.extra);
+      } catch {
+        const errorMessage = '扩展 JSON 格式错误，请输入对象、数组或留空。';
+        setSaveError(errorMessage);
+        message.error(errorMessage);
+        return;
+      }
+
       const config = await saveAiProviderConfig({
         name: normalizeOptionalString(values.name),
         base_url: values.base_url,
@@ -63,7 +73,7 @@ export function AiProviderConfigPage(): JSX.Element {
         timeout_seconds: Number(values.timeout_seconds ?? 60),
         retry_times: Number(values.retry_times ?? 1),
         is_enabled: Boolean(values.is_enabled),
-        extra: parseJsonField(values.extra)
+        extra
       });
 
       setSavedConfig(config);
