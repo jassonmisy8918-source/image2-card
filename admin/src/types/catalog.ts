@@ -17,6 +17,8 @@ export interface Category {
 export interface CategoryPayload {
   parent_id?: number | null;
   name: string;
+  slug?: string | null;
+  cover_url?: string | null;
   sort_order?: number;
   is_enabled?: boolean;
 }
@@ -47,8 +49,8 @@ export interface ImageType {
 export interface ImageTypePayload {
   category_id: number;
   name: string;
-  example_image_url?: string;
-  description?: string;
+  example_image_url?: string | null;
+  description?: string | null;
   price_diamonds: number;
   prompt_template: string;
   output_params?: JsonValue;

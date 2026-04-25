@@ -286,31 +286,53 @@ export function normalizeUserProfile(input?: UserProfile | null): UserProfile | 
 }
 
 export function normalizeImageCategory(input: ImageCategory): ImageCategory {
-  const source = normalizeApiValue(input) as ImageCategory;
+  const source = normalizeObjectResponse<ImageCategory & Record<string, unknown>>(input, ['category']);
 
   return {
-    id: String(source.id),
+    id: String(source.id ?? ''),
+    parentId: source.parentId != null ? String(source.parentId) : undefined,
+    slug: readString(source.slug),
     name: readString(source.name, '分类'),
-    summary: source.summary,
-    icon: source.icon,
+    summary: readString(source.summary),
+    icon: readString(source.icon),
+    coverUrl: readImageUrl(source.coverUrl),
     typeCount: readNumber(source.typeCount),
+    level: readNumber(source.level),
+    sortOrder: readNumber(source.sortOrder),
+    isEnabled: readBoolean(source.isEnabled, true),
     children: Array.isArray(source.children) ? source.children.map(normalizeImageCategory) : []
   };
 }
 
 export function normalizeImageType(input: ImageType): ImageType {
-  const source = normalizeApiValue(input) as ImageType;
+  const source = normalizeObjectResponse<ImageType & Record<string, unknown>>(input, [
+    'imageType',
+    'image_type',
+    'template',
+    'type'
+  ]);
 
   return {
-    id: String(source.id),
+    id: String(source.id ?? ''),
     categoryId: source.categoryId != null ? String(source.categoryId) : undefined,
-    name: readString(source.name, '图片模板'),
-    summary: source.summary,
-    description: source.description,
-    priceDiamonds: readNumber(source.priceDiamonds),
+    category: isPlainObject(source.category) ? normalizeImageCategory(source.category as ImageCategory) : undefined,
+    name: readString(source.name ?? source.title, '图片模板'),
+    slug: readString(source.slug),
+    summary: readString(source.summary),
+    description: readString(source.description ?? source.desc),
+    exampleImageUrl: readImageUrl(
+      source.exampleImageUrl ?? source.coverUrl ?? source.imageUrl ?? source.previewUrl ?? source.thumbnailUrl
+    ),
+    priceDiamonds: readNumber(source.priceDiamonds ?? source.diamonds ?? source.costDiamonds),
+    promptTemplate: readString(source.promptTemplate),
+    outputParams: source.outputParams,
     processingMinutes: readNumber(source.processingMinutes),
+    sortOrder: readNumber(source.sortOrder),
+    isEnabled: readBoolean(source.isEnabled, true),
     tags: readStringArray(source.tags),
-    samplePrompts: readStringArray(source.samplePrompts)
+    samplePrompts: readStringArray(source.samplePrompts),
+    createdAt: readString(source.createdAt),
+    updatedAt: readString(source.updatedAt)
   };
 }
 

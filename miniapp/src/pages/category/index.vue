@@ -2,14 +2,20 @@
   <view class="category-page">
     <view class="sidebar">
       <view
-        v-for="item in categories"
+        v-for="item in visibleCategories"
         :key="item.id"
-        :class="['sidebar-item', { 'sidebar-item--active': String(item.id) === selectedCategoryId }]"
+        :class="[
+          'sidebar-item',
+          {
+            'sidebar-item--active': String(item.id) === selectedCategoryId,
+            'sidebar-item--child': item.depth > 0
+          }
+        ]"
         @tap="selectCategory(String(item.id))"
       >
         <text>{{ item.name }}</text>
       </view>
-      <EmptyState v-if="!categories.length" text="暂无分类" />
+      <EmptyState v-if="!visibleCategories.length" text="暂无分类" />
     </view>
 
     <view class="template-content">
@@ -24,15 +30,16 @@
       <view v-else-if="types.length" class="grid-2">
         <view v-for="item in types" :key="item.id" class="template-card" @tap="openDetail(item.id)">
           <view class="template-preview">
-            <text>{{ item.name.slice(0, 2) }}</text>
+            <image v-if="previewUrl(item)" class="template-image" :src="previewUrl(item)" mode="aspectFill" />
+            <text v-else>{{ templateInitials(item) }}</text>
           </view>
           <view class="template-body">
             <text class="template-title">{{ item.name }}</text>
-            <text class="price-text">💎 {{ item.priceDiamonds ?? 0 }}</text>
+            <text class="price-text">{{ priceLabel(item) }}</text>
           </view>
         </view>
       </view>
-      <EmptyState v-else text="暂无模板" />
+      <EmptyState v-else text="该分类暂无模板" />
     </view>
     <CenterCreateTab />
   </view>
@@ -47,13 +54,16 @@ import CenterCreateTab from '@/components/CenterCreateTab.vue';
 import EmptyState from '@/components/EmptyState.vue';
 import type { ImageCategory, ImageType } from '@/types';
 
+type CategoryOption = ImageCategory & { depth: number };
+
 const categories = ref<ImageCategory[]>([]);
 const types = ref<ImageType[]>([]);
 const selectedCategoryId = ref('');
 const loading = ref(false);
 
+const visibleCategories = computed(() => flattenCategories(categories.value));
 const selectedCategoryName = computed(() => {
-  return categories.value.find((item) => String(item.id) === selectedCategoryId.value)?.name ?? '分类';
+  return visibleCategories.value.find((item) => String(item.id) === selectedCategoryId.value)?.name ?? '分类';
 });
 
 onMounted(async () => {
@@ -77,13 +87,11 @@ async function loadCategories() {
   try {
     const result = await fetchCategoryTree();
     categories.value = result.items ?? [];
+    const options = flattenCategories(categories.value);
     const pendingCategoryId = uni.getStorageSync('selectedCategoryId');
+    const pendingId = typeof pendingCategoryId === 'string' ? pendingCategoryId : '';
     selectedCategoryId.value =
-      typeof pendingCategoryId === 'string' && pendingCategoryId
-        ? pendingCategoryId
-        : categories.value[0]
-          ? String(categories.value[0].id)
-          : '';
+      pendingId && options.some((item) => String(item.id) === pendingId) ? pendingId : options[0] ? String(options[0].id) : '';
     uni.removeStorageSync('selectedCategoryId');
     await loadTypes();
   } catch {
@@ -110,6 +118,10 @@ async function loadTypes() {
 }
 
 function selectCategory(categoryId: string) {
+  if (!categoryId) {
+    return;
+  }
+
   selectedCategoryId.value = categoryId;
   void loadTypes();
 }
@@ -121,7 +133,32 @@ function handleExternalCategorySelect(categoryId: unknown) {
 }
 
 function openDetail(id: string) {
+  if (!id) {
+    uni.showToast({ title: '暂无可用模板', icon: 'none' });
+    return;
+  }
+
   uni.navigateTo({ url: `/pages/image-types/detail/index?id=${id}` });
+}
+
+function flattenCategories(items: ImageCategory[], depth = 0): CategoryOption[] {
+  return items.flatMap((item) => [
+    { ...item, depth },
+    ...flattenCategories(item.children ?? [], depth + 1)
+  ]);
+}
+
+function previewUrl(item: ImageType): string {
+  return item.exampleImageUrl || '';
+}
+
+function templateInitials(item: ImageType): string {
+  return item.name.slice(0, 2) || 'AI';
+}
+
+function priceLabel(item: ImageType): string {
+  const price = Number(item.priceDiamonds ?? 0);
+  return price > 0 ? `${price} 钻石` : '免费';
 }
 </script>
 
@@ -150,6 +187,11 @@ function openDetail(id: string) {
   padding: 0 24rpx;
   color: $text-body;
   font-size: 26rpx;
+}
+
+.sidebar-item--child {
+  padding-left: 40rpx;
+  font-size: 24rpx;
 }
 
 .sidebar-item--active {
@@ -186,5 +228,10 @@ function openDetail(id: string) {
   color: $brand-primary;
   font-size: 28rpx;
   font-weight: 600;
+}
+
+.template-image {
+  width: 100%;
+  height: 100%;
 }
 </style>

@@ -142,6 +142,12 @@ class AdminCatalogController extends Controller
             ]);
         }
 
+        if ($current && $current->children()->exists()) {
+            throw ValidationException::withMessages([
+                'parent_id' => 'Category with children cannot become a child category.',
+            ]);
+        }
+
         $data['level'] = 2;
 
         return $data;
@@ -168,16 +174,16 @@ class AdminCatalogController extends Controller
             ]);
         }
 
-        if (isset($data['output_params']) && is_string($data['output_params'])) {
-            $decoded = json_decode($data['output_params'], true);
+        if (array_key_exists('output_params', $data) && $data['output_params'] !== null) {
+            if (is_string($data['output_params'])) {
+                $data['output_params'] = json_decode($data['output_params'], true);
+            }
 
-            if (! is_array($decoded)) {
+            if (! is_array($data['output_params'])) {
                 throw ValidationException::withMessages([
                     'output_params' => 'Output params must be valid JSON object or array.',
                 ]);
             }
-
-            $data['output_params'] = $decoded;
         }
 
         return $data;

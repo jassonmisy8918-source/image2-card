@@ -441,3 +441,38 @@ Known remaining gaps:
 - Local PHP and Composer are still unavailable, so the new PHP tests were not executed locally.
 - Backend route loading, PHPUnit, migrations, real WeChat login, WeChat Pay, COS, AI, ad reward callbacks, admin browser flows, and WeChat DevTools remain deferred to the server validation phase.
 - Git continues to print LF/CRLF conversion warnings on touched files.
+
+## 2026-04-25 Integrated update: catalog edit and template consumption closure
+
+This pass used two native subagents plus main-process integration. It did not start Docker, run PHP/Composer commands, connect real backend data, or perform browser/WeChat DevTools validation on this laptop.
+
+- Admin catalog pages now support editing existing categories and image types through the existing forms instead of create-only flows.
+- Admin category editing now includes `slug` and `cover_url`; image type editing now preserves JSON `output_params`, price, prompt template, category, sort, and enabled state.
+- Backend category validation now rejects reparenting a category that already has children into another category, preserving the documented two-level category invariant.
+- Backend image type validation now accepts `output_params` only as a JSON object or array, including JSON-encoded strings; scalar JSON is rejected.
+- Miniapp category and template list/detail pages now consume backend category/template aliases such as `cover_url`, `example_image_url`, `price_diamonds`, `output_params`, nested `category`, and enabled/sort metadata.
+- Miniapp category UI keeps the Figma-required left sidebar plus two-column template grid, renders child categories with indentation, and uses Chinese price/free labels.
+- Architecture docs now record the admin catalog contract and the server-side category-depth invariant.
+
+Current non-Docker verification:
+
+```powershell
+git diff --check -- . ':!.omx'
+$files = git diff --name-only -- . ':!.omx'; foreach ($file in $files) { if (Test-Path -LiteralPath $file -PathType Leaf) { Select-String -LiteralPath $file -Pattern '^(<<<<<<<|=======|>>>>>>>)' } }
+where.exe php
+where.exe composer
+```
+
+Additional file-level diagnostics:
+
+- Admin catalog files `CategoriesPage.tsx`, `ImageTypesPage.tsx`, and `catalog.ts` reported `diagnosticCount=0` through OMX code-intel.
+- Miniapp catalog files `normalize.ts`, `category/index.vue`, `image-types/list/index.vue`, `image-types/detail/index.vue`, and `image.ts` reported `diagnosticCount=0` through OMX code-intel.
+- Backend catalog subagent reported `git diff --check` passed for the touched backend/doc files, but PHP syntax and PHPUnit remain deferred because local PHP/Composer are unavailable.
+- Miniapp catalog subagent reported `npm run typecheck` passed before integration and a static scan confirmed the shared Figma utility classes used by the catalog pages exist.
+
+Known remaining gaps:
+
+- Local PHP and Composer are still unavailable, so backend syntax checks, route loading, migrations, and PHPUnit remain deferred.
+- Admin catalog edit flows still need browser validation against a live backend.
+- Miniapp template navigation, preview image rendering, and selected-template handoff still need WeChat DevTools validation with real API data.
+- Full COS, AI, WeChat Pay, ad reward, and queue flows remain deferred to the server validation phase.

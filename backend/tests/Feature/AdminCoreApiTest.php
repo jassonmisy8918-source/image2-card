@@ -8,6 +8,7 @@ use App\Models\AdminUser;
 use App\Models\AiProviderConfig;
 use App\Models\Category;
 use App\Models\CosConfig;
+use App\Models\ImageType;
 use App\Models\RewardRule;
 use App\Models\SystemConfig;
 use App\Models\WechatPayConfig;
@@ -66,6 +67,138 @@ class AdminCoreApiTest extends TestCase
             'level' => 2,
             'is_enabled' => true,
         ])->assertStatus(422);
+    }
+
+    public function test_category_with_children_cannot_be_reparented_as_child(): void
+    {
+        $root = Category::query()->create([
+            'name' => 'Portrait',
+            'level' => 1,
+            'sort_order' => 1,
+            'is_enabled' => true,
+        ]);
+        $targetParent = Category::query()->create([
+            'name' => 'Marketing',
+            'level' => 1,
+            'sort_order' => 2,
+            'is_enabled' => true,
+        ]);
+        Category::query()->create([
+            'parent_id' => $root->id,
+            'name' => 'Business Portrait',
+            'level' => 2,
+            'sort_order' => 1,
+            'is_enabled' => true,
+        ]);
+
+        $this->withAdminToken()->putJson("/admin/categories/{$root->id}", [
+            'parent_id' => $targetParent->id,
+            'name' => 'Portrait',
+            'sort_order' => 1,
+            'is_enabled' => true,
+        ])->assertStatus(422)->assertJsonValidationErrors(['parent_id']);
+
+        $root->refresh();
+        $this->assertNull($root->parent_id);
+        $this->assertSame(1, $root->level);
+    }
+
+    public function test_admin_catalog_edit_contract_updates_category_and_image_type(): void
+    {
+        $category = Category::query()->create([
+            'name' => 'Portrait',
+            'level' => 1,
+            'sort_order' => 1,
+            'is_enabled' => true,
+        ]);
+        $replacementCategory = Category::query()->create([
+            'name' => 'Document',
+            'level' => 1,
+            'sort_order' => 2,
+            'is_enabled' => true,
+        ]);
+
+        $this->withAdminToken()->putJson("/admin/categories/{$category->id}", [
+            'parent_id' => null,
+            'name' => 'Avatar',
+            'slug' => 'avatar',
+            'cover_url' => 'https://cdn.example.com/avatar.png',
+            'sort_order' => 7,
+            'is_enabled' => false,
+        ])->assertOk()
+            ->assertJsonPath('data.category.name', 'Avatar')
+            ->assertJsonPath('data.category.slug', 'avatar')
+            ->assertJsonPath('data.category.level', 1)
+            ->assertJsonPath('data.category.is_enabled', false);
+
+        $category->refresh();
+        $this->assertSame('Avatar', $category->name);
+        $this->assertSame('avatar', $category->slug);
+        $this->assertFalse($category->is_enabled);
+
+        $imageType = ImageType::query()->create([
+            'category_id' => $category->id,
+            'name' => 'Old Template',
+            'slug' => 'old-template',
+            'price_diamonds' => 1,
+            'prompt_template' => 'old prompt',
+            'output_params' => ['size' => '512x512'],
+            'sort_order' => 1,
+            'is_enabled' => true,
+        ]);
+
+        $this->withAdminToken()->putJson("/admin/image-types/{$imageType->id}", [
+            'category_id' => $replacementCategory->id,
+            'name' => 'ID Photo',
+            'slug' => 'id-photo',
+            'example_image_url' => 'https://cdn.example.com/id-photo.png',
+            'description' => 'Document photo template',
+            'price_diamonds' => 12,
+            'prompt_template' => 'Generate an ID photo.',
+            'output_params' => ['size' => '1024x1024', 'n' => 1],
+            'sort_order' => 3,
+            'is_enabled' => false,
+        ])->assertOk()
+            ->assertJsonPath('data.image_type.category_id', $replacementCategory->id)
+            ->assertJsonPath('data.image_type.name', 'ID Photo')
+            ->assertJsonPath('data.image_type.output_params.size', '1024x1024')
+            ->assertJsonPath('data.image_type.is_enabled', false);
+
+        $imageType->refresh();
+        $this->assertSame($replacementCategory->id, $imageType->category_id);
+        $this->assertSame(12, $imageType->price_diamonds);
+        $this->assertSame(['size' => '1024x1024', 'n' => 1], $imageType->output_params);
+        $this->assertFalse($imageType->is_enabled);
+    }
+
+    public function test_image_type_output_params_must_be_json_object_or_array(): void
+    {
+        $category = Category::query()->create([
+            'name' => 'Portrait',
+            'level' => 1,
+            'is_enabled' => true,
+        ]);
+
+        $basePayload = [
+            'category_id' => $category->id,
+            'name' => 'Avatar Template',
+            'price_diamonds' => 3,
+            'prompt_template' => 'Generate avatar.',
+            'is_enabled' => true,
+        ];
+
+        $this->withAdminToken()->postJson('/admin/image-types', $basePayload + [
+            'output_params' => '1',
+        ])->assertStatus(422)->assertJsonValidationErrors(['output_params']);
+
+        $this->withAdminToken()->postJson('/admin/image-types', $basePayload + [
+            'output_params' => 1,
+        ])->assertStatus(422)->assertJsonValidationErrors(['output_params']);
+
+        $this->withAdminToken()->postJson('/admin/image-types', $basePayload + [
+            'output_params' => '{"size":"1024x1024"}',
+        ])->assertOk()
+            ->assertJsonPath('data.image_type.output_params.size', '1024x1024');
     }
 
     public function test_ai_provider_config_encrypts_masks_and_preserves_empty_api_key(): void

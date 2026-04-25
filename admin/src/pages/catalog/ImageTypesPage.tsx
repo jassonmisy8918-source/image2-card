@@ -38,10 +38,25 @@ function normalizeOutputParams(value: unknown): JsonValue | undefined {
   }
 }
 
+function optionalText(value: string | null | undefined): string | null {
+  const trimmed = value?.trim() ?? '';
+  return trimmed === '' ? null : trimmed;
+}
+
+function stringifyJsonField(value: JsonValue | null | undefined): string | undefined {
+  if (value === undefined || value === null) {
+    return undefined;
+  }
+
+  return JSON.stringify(value, null, 2);
+}
+
 export function ImageTypesPage(): JSX.Element {
   const [form] = Form.useForm<ImageTypePayload & { output_params?: string }>();
   const [items, setItems] = useState<ImageType[]>([]);
   const [loading, setLoading] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [editing, setEditing] = useState<ImageType | null>(null);
 
   const load = async (): Promise<void> => {
     setLoading(true);
@@ -65,31 +80,57 @@ export function ImageTypesPage(): JSX.Element {
   }, []);
 
   const submit = async (values: ImageTypePayload & { output_params?: string }): Promise<void> => {
+    setSaving(true);
     try {
       const outputParams = parseJsonField(values.output_params);
 
       await saveImageType({
         ...values,
         category_id: Number(values.category_id),
+        example_image_url: optionalText(values.example_image_url),
+        description: optionalText(values.description),
         price_diamonds: Number(values.price_diamonds),
         sort_order: Number(values.sort_order ?? 0),
         output_params: outputParams,
         is_enabled: Boolean(values.is_enabled)
-      });
-      message.success('图片类型已保存');
-      form.resetFields();
+      }, editing?.id);
+      message.success(editing ? '图片类型已更新' : '图片类型已保存');
+      resetForm();
       await load();
     } catch (error) {
       const errorMessage = error instanceof SyntaxError ? '输出参数必须是有效 JSON' : getApiErrorMessage(error, '保存图片类型失败');
       message.error(errorMessage);
+    } finally {
+      setSaving(false);
     }
+  };
+
+  const resetForm = (): void => {
+    setEditing(null);
+    form.resetFields();
+    form.setFieldsValue({ price_diamonds: 1, sort_order: 0, is_enabled: true });
+  };
+
+  const editImageType = (record: ImageType): void => {
+    setEditing(record);
+    form.setFieldsValue({
+      category_id: record.category_id,
+      name: record.name,
+      example_image_url: record.example_image_url ?? undefined,
+      description: record.description ?? undefined,
+      price_diamonds: record.price_diamonds,
+      prompt_template: record.prompt_template,
+      output_params: stringifyJsonField(record.output_params),
+      sort_order: record.sort_order,
+      is_enabled: record.is_enabled
+    });
   };
 
   return (
     <PageCard title="图片类型" description="维护生成模板、示例图、钻石价格、输出参数和上架状态。">
       <Space direction="vertical" size="large" style={{ width: '100%' }}>
         <Form form={form} layout="vertical" onFinish={submit} initialValues={{ price_diamonds: 1, sort_order: 0, is_enabled: true }}>
-          <Typography.Title level={5}>新增图片类型</Typography.Title>
+          <Typography.Title level={5}>{editing ? `编辑图片类型 #${editing.id}` : '新增图片类型'}</Typography.Title>
           <Form.Item name="category_id" label="分类 ID" rules={[{ required: true, message: '请输入分类 ID' }]}>
             <InputNumber min={1} style={{ width: '100%' }} />
           </Form.Item>
@@ -117,9 +158,12 @@ export function ImageTypesPage(): JSX.Element {
           <Form.Item name="is_enabled" label="上架" valuePropName="checked">
             <Switch />
           </Form.Item>
-          <Button type="primary" htmlType="submit">
-            保存图片类型
-          </Button>
+          <Space>
+            <Button type="primary" htmlType="submit" loading={saving}>
+              {editing ? '更新图片类型' : '保存图片类型'}
+            </Button>
+            <Button onClick={resetForm}>清空表单</Button>
+          </Space>
         </Form>
         <Table
           loading={loading}
@@ -128,7 +172,11 @@ export function ImageTypesPage(): JSX.Element {
           columns={[
             { title: 'ID', dataIndex: 'id', width: 80 },
             { title: '类型名称', dataIndex: 'name' },
-            { title: '分类 ID', dataIndex: 'category_id' },
+            {
+              title: '分类',
+              dataIndex: 'category_id',
+              render: (_, record) => record.category?.name ? `${record.category.name} (#${record.category_id})` : record.category_id
+            },
             { title: '消耗钻石', dataIndex: 'price_diamonds' },
             {
               title: '输出参数',
@@ -139,6 +187,15 @@ export function ImageTypesPage(): JSX.Element {
               title: '状态',
               dataIndex: 'is_enabled',
               render: (value) => <Tag color={value ? 'success' : 'default'}>{value ? '已上架' : '已隐藏'}</Tag>
+            },
+            {
+              title: '操作',
+              width: 100,
+              render: (_, record) => (
+                <Button size="small" onClick={() => editImageType(record)}>
+                  编辑
+                </Button>
+              )
             }
           ]}
         />

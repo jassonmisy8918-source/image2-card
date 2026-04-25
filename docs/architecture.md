@@ -61,6 +61,16 @@ Categories support at most two levels. Enforce this in:
 - admin form validation
 - database constraints or service-level guard
 
+When editing categories from the admin API, an existing category that already has children must remain a top-level category. Reparenting it under another category would create an implicit third level even if its stored `level` value is rewritten, so the backend rejects that update.
+
+## Admin Catalog Contract
+
+Admin catalog management is served by backend-owned `/admin` APIs behind `admin.auth`:
+
+- `GET /admin/categories`, `POST /admin/categories`, and `PUT /admin/categories/{category}` return or mutate category rows with `parent_id`, `name`, `slug`, `cover_url`, `level`, `sort_order`, `is_enabled`, and child category data on list responses.
+- `GET /admin/image-types`, `POST /admin/image-types`, and `PUT /admin/image-types/{imageType}` return or mutate image type rows with `category_id`, `name`, `slug`, `example_image_url`, `description`, `price_diamonds`, `prompt_template`, `output_params`, `sort_order`, `is_enabled`, and category summary data on list responses.
+- `output_params` accepts a JSON object or array, either as a native JSON value or as a JSON-encoded string. JSON scalars are rejected so admin edits cannot persist unusable provider parameter shapes.
+
 ## Configuration Ownership
 
 Runtime configuration is admin-managed and backend-owned. The mini program must never store or calculate provider secrets, COS signatures, payment signatures, AI keys, or WeChat AppSecret values.
