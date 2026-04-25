@@ -7,117 +7,127 @@
     {
       "path": "pages/auth/login/index",
       "style": {
-        "navigationBarTitleText": "WeChat Login",
+        "navigationBarTitleText": "微信登录",
         "navigationStyle": "custom"
       }
     },
     {
       "path": "pages/home/index",
       "style": {
-        "navigationBarTitleText": "Home"
+        "navigationBarTitleText": "首页"
+      }
+    },
+    {
+      "path": "pages/category/index",
+      "style": {
+        "navigationBarTitleText": "分类"
       }
     },
     {
       "path": "pages/image-types/list/index",
       "style": {
-        "navigationBarTitleText": "Image Types"
+        "navigationBarTitleText": "图片模板"
       }
     },
     {
       "path": "pages/image-types/detail/index",
       "style": {
-        "navigationBarTitleText": "Type Detail"
+        "navigationBarTitleText": "模板详情"
       }
     },
     {
       "path": "pages/generate/upload/index",
       "style": {
-        "navigationBarTitleText": "Generate"
+        "navigationBarTitleText": "创作"
       }
     },
     {
       "path": "pages/generate/status/index",
       "style": {
-        "navigationBarTitleText": "Task Status"
+        "navigationBarTitleText": "任务详情"
       }
     },
     {
       "path": "pages/history/index",
       "style": {
-        "navigationBarTitleText": "History"
+        "navigationBarTitleText": "任务"
       }
     },
     {
       "path": "pages/profile/index",
       "style": {
-        "navigationBarTitleText": "Profile"
+        "navigationBarTitleText": "我的"
       }
     },
     {
       "path": "pages/wallet/balance/index",
       "style": {
-        "navigationBarTitleText": "Balance"
+        "navigationBarTitleText": "充值中心"
       }
     },
     {
       "path": "pages/wallet/diamond-records/index",
       "style": {
-        "navigationBarTitleText": "Diamond Ledgers"
+        "navigationBarTitleText": "钻石流水"
       }
     },
     {
       "path": "pages/orders/index",
       "style": {
-        "navigationBarTitleText": "Orders"
+        "navigationBarTitleText": "订单记录"
       }
     },
     {
       "path": "pages/recharge-records/index",
       "style": {
-        "navigationBarTitleText": "Recharge Records"
+        "navigationBarTitleText": "充值记录"
       }
     },
     {
       "path": "pages/rewards/ad/index",
       "style": {
-        "navigationBarTitleText": "Ad Rewards"
+        "navigationBarTitleText": "广告奖励"
       }
     },
     {
       "path": "pages/rewards/invite/index",
       "style": {
-        "navigationBarTitleText": "Invite Rewards"
+        "navigationBarTitleText": "邀请好友"
       }
     }
   ],
   "tabBar": {
-    "color": "#7F8692",
-    "selectedColor": "#1F7A6A",
+    "color": "#999999",
+    "selectedColor": "#6C5CE7",
     "backgroundColor": "#FFFFFF",
     "borderStyle": "black",
     "list": [
       {
         "pagePath": "pages/home/index",
-        "text": "Home"
+        "text": "首页"
+      },
+      {
+        "pagePath": "pages/category/index",
+        "text": "分类"
       },
       {
         "pagePath": "pages/generate/upload/index",
-        "text": "Generate"
+        "text": "创作"
       },
       {
         "pagePath": "pages/history/index",
-        "text": "History"
+        "text": "任务"
       },
       {
         "pagePath": "pages/profile/index",
-        "text": "Mine"
+        "text": "我的"
       }
     ]
   },
   "globalStyle": {
     "navigationBarTextStyle": "black",
-    "navigationBarTitleText": "Images2 Pro",
-    "navigationBarBackgroundColor": "#F7F8FC",
-    "backgroundColor": "#F4F6FB"
+    "navigationBarTitleText": "AI 绘图",
+    "navigationBarBackgroundColor": "#F7F8FA",
+    "backgroundColor": "#F7F8FA"
   }
 }

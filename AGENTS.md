@@ -15,3 +15,10 @@ If verification was skipped or blocked, say so explicitly and keep completion be
 
 The same rule is captured as the project skill `.codex/skills/project-progress-report`.
 
+## Miniapp UI Rules
+
+For any miniapp UI, page, layout, style token, or design refactor task, follow `.codex/skills/miniapp-ui-figma-rules/SKILL.md` and validate against the repository root `ui-figma.md` and `ui-figma.json`.
+
+## CEO Subagent Workflow
+
+When the user asks to continue development with subagents, parallel review, or a CEO/main-process style workflow, follow `.codex/skills/ceo-subagent-workflow/SKILL.md`: keep the main process responsible for coding and integration, use two bounded native subagents for independent review/exploration, and start Docker/PHP container verification only at the end unless explicitly instructed otherwise.

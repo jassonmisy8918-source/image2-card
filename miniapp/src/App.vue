@@ -1,7 +1,7 @@
 <script lang="ts">
 export default {
   onLaunch() {
-    console.info('Images2 Pro miniapp launched.');
+    console.info('miniapp launched.');
   }
 };
 </script>

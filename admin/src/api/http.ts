@@ -51,7 +51,13 @@ export function getApiErrorMessage(error: unknown, fallbackMessage = 'Request fa
     }
 
     const responseData = error.response?.data;
-    const firstFieldError = responseData?.errors ? Object.values(responseData.errors)[0] : undefined;
+    const nestedData = responseData?.data;
+    const nestedErrors =
+      nestedData && typeof nestedData === 'object' && 'errors' in nestedData
+        ? (nestedData as { errors?: ApiValidationEnvelope['errors'] }).errors
+        : undefined;
+    const fieldErrors = responseData?.errors ?? nestedErrors;
+    const firstFieldError = fieldErrors ? Object.values(fieldErrors)[0] : undefined;
 
     if (Array.isArray(firstFieldError) && firstFieldError[0]) {
       return firstFieldError[0];
@@ -62,7 +68,7 @@ export function getApiErrorMessage(error: unknown, fallbackMessage = 'Request fa
     }
 
     if (typeof responseData?.message === 'string' && responseData.message) {
-      return responseData.message;
+      return responseData.code ? `${responseData.message}（${responseData.code}）` : responseData.message;
     }
 
     if (error.response?.status === 401) {

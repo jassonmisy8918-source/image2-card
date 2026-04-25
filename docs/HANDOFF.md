@@ -1,343 +1,277 @@
-# Images2 Pro 开发交接文档
+# Image Card 开发交接文档
 
 更新时间：2026-04-24
 
-本文用于换电脑后快速接上当前开发进度。仓库包含三端：
+本文用于换电脑或隔天继续开发时快速恢复上下文。当前仓库包含三端：
 
-- `backend`：Laravel 11 API 服务
-- `admin`：React + Ant Design 管理后台
-- `miniapp`：uni-app + Vue 3 + TypeScript 微信小程序
+- `backend`：Laravel 11 API 服务，负责鉴权、配置、COS、AI、支付、奖励、钻石账本和运营接口。
+- `admin`：React + Ant Design 管理后台，负责配置和运营管理。
+- `miniapp`：uni-app + Vue 3 + TypeScript 微信小程序，负责用户侧页面、充值、奖励、上传和生成链路。
+
+## 当前策略
+
+- 今天后半段按用户要求优先补功能点，不跑 Docker、不做真实数据联调、不做整体测试。
+- 主进程按 CEO 模式统筹，业务代码主要由后端、小程序、管理端 3 个 subagent 分 lane 完成。
+- 小程序 UI 必须按根目录 `ui-figma.json` 和 `ui-figma.md`，并遵守 `.codex/skills/miniapp-ui-figma-rules/SKILL.md`。
+- 进度报告必须遵守 `.codex/skills/project-progress-report/SKILL.md`。
 
 ## 当前总体进度
 
 | 模块 | 完成度 | 状态 |
 | --- | ---: | --- |
-| 后端 Laravel API | 45% | 核心表、模型、路由、控制器、服务层骨架已建立；后台鉴权与小程序用户鉴权已落地；真实第三方接口未接 |
-| 管理后台 React | 35% | 登录、路由守卫、配置页、分类/图片类型页、运营列表页骨架已建立；复杂列表筛选和详情页未完善 |
-| 小程序 uni-app | 35% | 登录、首页、分类、图片类型、上传生成、任务状态、个人中心和记录页骨架已建立；真实微信能力和完整交互仍需接 |
-| 文档/交接 | 80% | 架构说明、进度交接、运行命令和下一步计划已整理 |
+| 后端 Laravel API | 75% | 核心鉴权、配置、COS 上传闭环、AI Provider 骨架、微信登录、微信支付下单/回调骨架、广告奖励、邀请、充值、运营接口已大幅补齐；真实微信支付退款、查单、关单和全链路联调未完成。 |
+| 管理后台 React | 70% | 配置页、运营列表页、充值套餐、订单、用户、任务、流水、奖励记录、AI 日志和运营总览已补齐主要入口；真实数据加载、分页和交互细节未整体验证。 |
+| 小程序 uni-app | 75% | 5 tab、首页、分类、创作、结果、充值、广告奖励、邀请、我的、历史、订单、流水等页面已按 Figma 规则补齐并接入主要 API 骨架；未编译、未真机预览、未联调。 |
+| 文档/规则 | 85% | 项目交接、架构边界、CEO subagent 工作流、小程序 Figma 规则和进度报告规则已落地；仍需在服务器验证后补充部署和联调文档。 |
 
-总体项目仍处于“可运行骨架 + 关键鉴权/安全边界”的阶段，不是可上线版本。
+当前不是可上线版本。它是“主要功能代码已补齐，但未完成服务器级验证和真实第三方联调”的阶段。
 
-## 已完成内容
+## 2026-04-25 更新：微信支付 P0 闭环补齐
+
+本轮按交接文档建议继续补微信支付退款、查单、关单和平台证书下载功能，仍然没有启动 Docker、没有真实微信支付联调。
+
+后端新增/调整：
+
+- `WechatPayService` 增加订单查单：调用 `GET /v3/pay/transactions/out-trade-no/{out_trade_no}?mchid=...`，同步支付状态。
+- `WechatPayService` 增加关单：调用 `POST /v3/pay/transactions/out-trade-no/{out_trade_no}/close`，仅允许关闭 `pending` 订单。
+- `WechatPayService` 将后台退款从本地骨架升级为微信支付退款请求：调用 `POST /v3/refund/domestic/refunds`。
+- 退款成功前不冲正钻石；微信退款状态为 `SUCCESS` 后才扣回订单对应钻石并标记 `refunded`。
+- 退款中状态保存为 `refund_pending`，退款异常保存为 `refund_failed`，可通过退款查询继续同步。
+- 增加退款查询：调用 `GET /v3/refund/domestic/refunds/{out_refund_no}`。
+- 增加平台证书下载：调用 `GET /v3/certificates`，用 API v3 Key 解密证书并写入 `storage/app/wechat-pay/platform_cert_{serial}.pem`。
+- 平台证书下载后写入 `system_configs`，供支付回调验签读取。
+- 支付回调验签补了 5 分钟时间偏移检查。
+- 新增迁移 `2026_04_25_000000_extend_wechat_pay_order_lifecycle.php`，保存退款单号、微信退款单号、退款状态、退款请求时间、查单 payload、关单 payload。
+
+管理端新增/调整：
+
+- 订单管理增加“查单”“关单”“退款”“查退款”操作。
+- 订单详情展示退款单号、微信退款单号、退款状态、退款原因、退款发起时间、退款完成时间。
+- 微信支付配置页增加“下载平台证书”按钮，调用后端证书下载接口。
+- 状态标签补充 `refund_pending` 和 `refund_failed`。
+
+仍未验证：
+
+- 本机没有 `php` 命令，且按用户要求未启动 Docker，所以 PHP 语法和 PHPUnit 未跑。
+- 未使用真实商户号、私钥、API v3 Key、平台证书和微信支付订单联调。
+- 微信支付 API 请求签名、退款、查单、关单、平台证书解密仍需服务器环境真实验证。
+
+## 本日新增重点
 
 ### 1. 后端
 
-已完成：
+本日后端 lane 主要补齐：
 
-- Laravel 项目骨架、`composer.json`、`phpunit.xml`、Docker 下测试路径。
-- 主要数据表迁移：
-  - `users`
-  - `categories`
-  - `image_types`
-  - `uploads`
-  - `generation_tasks`
-  - `generated_images`
-  - `diamond_ledgers`
-  - `payment_orders`
-  - `recharge_packages`
-  - `reward_rules`
-  - `reward_records`
-  - `invite_relations`
-  - `ad_reward_records`
-  - `system_configs`
-  - `ai_provider_configs`
-  - `cos_configs`
-  - `wechat_pay_configs`
-  - `wechat_ad_configs`
-  - `ai_call_logs`
-  - `admin_users`
-  - `admin_operation_logs`
-  - `admin_access_tokens`
-  - `user_access_tokens`
-- Eloquent 模型和主要关系。
-- 小程序公开接口：
-  - `POST /api/wechat/login`
-  - `GET /api/categories/tree`
-  - `GET /api/image-types`
-  - `GET /api/image-types/{id}`
-- 小程序鉴权接口：
-  - 上传、生成、余额、流水、历史、充值、广告奖励、邀请信息等已放入 `user.auth`。
-- 后台接口：
-  - `POST /admin/login` 公开。
-  - 其它 `/admin/*` 已放入 `admin.auth`。
-- 后台 token：
-  - 登录发放 Bearer token。
-  - 服务端只保存 SHA-256 token hash。
-  - `/admin/me` 校验当前 token。
-  - `/admin/logout` 撤销当前 token。
-- 小程序 token：
-  - `POST /api/wechat/login` 返回 `token`、`accessToken`、`sessionToken` 三个兼容字段。
-  - 服务端只保存 SHA-256 token hash。
-  - 当前本地骨架用微信 code 生成稳定 mock openid，后续替换为真实 `jscode2session`。
-- 配置安全：
-  - AI Provider API Key 加密保存并在响应中隐藏。
-  - COS SecretKey 加密保存并在响应中隐藏。
-  - 微信支付 API v3 Key 加密保存并在响应中隐藏。
-- 业务保护：
-  - 分类最多两层，禁止第 3 层。
-  - 图片类型必须绑定存在的分类。
-  - 生成任务详情只能本人访问。
-  - 生成时不能引用其他用户上传的图片。
-  - 扣钻失败时生成任务事务回滚，不残留脏任务。
-- Feature tests：
-  - 路由注册。
-  - 后台登录、me、logout、未鉴权 401。
-  - 后台分类深度、配置加密、奖励规则持久化。
-  - 小程序登录、受保护接口 401、余额接口鉴权、重复登录复用用户。
-  - 生成任务归属、上传图归属、扣钻失败回滚。
+- `GET /api/ad-rewards/profile`：返回广告启用状态、广告位 ID、奖励钻石、每日上限、今日已领等，不向小程序下发敏感配置。
+- 充值套餐接口兼容 `amount_cents`，增加套餐描述字段，返回 camelCase/snake_case 兼容字段。
+- 充值下单返回 `payment`、`payment_params`、`pay_params` 兼容字段，方便小程序侧对接微信支付参数。
+- 新增后台订单详情和本地退款入口：`POST /admin/orders/{paymentOrder}/refund`。
+- 后台运营列表补筛选：订单、生成任务、奖励记录、AI 日志、操作日志、钻石流水、用户列表。
+- 补齐后台详情路由对应方法：订单详情、生成任务详情、用户详情。
+- COS、AI、微信登录、微信支付等服务层在前序开发中已按“配置来自后台、密钥只留后端”的方向补齐骨架。
+
+主要相关文件：
+
+- `backend/app/Http/Controllers/Miniapp/AdRewardController.php`
+- `backend/app/Http/Controllers/Miniapp/RechargeController.php`
+- `backend/app/Http/Controllers/Miniapp/MeController.php`
+- `backend/app/Http/Controllers/Admin/AdminOrderController.php`
+- `backend/app/Http/Controllers/Admin/AdminOperationController.php`
+- `backend/app/Http/Controllers/Admin/AdminLedgerController.php`
+- `backend/app/Http/Controllers/Admin/AdminUserController.php`
+- `backend/app/Services/CosStorageService.php`
+- `backend/app/Services/AiProviderService.php`
+- `backend/app/Services/WechatAuthService.php`
+- `backend/app/Services/WechatPayService.php`
+- `backend/app/Services/RewardService.php`
+- `backend/app/Services/ConfigService.php`
+- `backend/routes/api.php`
+- `backend/database/migrations/2026_04_24_000300_extend_recharge_operations_tables.php`
 
 ### 2. 管理后台
 
-已完成：
+本日管理端 lane 主要补齐：
 
-- Vite + React + TypeScript + Ant Design 基础工程。
-- `/admin` API base URL。
-- 登录页。
-- token 缓存和 `Authorization: Bearer <token>` 注入。
-- 受保护路由进入时调用 `/admin/me` 恢复/校验会话。
-- 布局退出按钮调用 `/admin/logout`。
-- 401 统一清理会话并跳转登录。
-- 页面骨架：
-  - Dashboard
-  - 分类管理
-  - 图片类型管理
-  - AI Provider 配置
+- 运营总览改为调用现有管理端接口，汇总用户、排队任务、已支付订单、奖励记录等数据。
+- 总览页展示微信小程序、AI、COS、支付、广告、充值套餐、流水、AI 日志等配置/数据状态。
+- 用户人工调钻 payload 字段修正为后端兼容的 `remark`。
+- 已保留并对齐现有配置/运营入口：
+  - 小程序配置
+  - 微信小程序配置
   - COS 配置
-  - 微信支付配置
+  - AI Provider 配置
   - 微信广告配置
-  - 奖励规则配置
+  - 微信支付配置
+  - 充值套餐
   - 订单管理
+  - 用户管理
   - 生成任务
+  - 钻石流水
   - 奖励记录
   - AI 调用日志
-  - 钻石流水
-  - 用户管理
-- 配置页已经支持敏感字段提交后清空，不写入 `localStorage`。
+
+主要相关文件：
+
+- `admin/src/pages/dashboard/DashboardPage.tsx`
+- `admin/src/pages/operations/UsersPage.tsx`
+- `admin/src/pages/operations/RechargePackagesPage.tsx`
+- `admin/src/pages/operations/OrdersPage.tsx`
+- `admin/src/pages/operations/GenerationTasksPage.tsx`
+- `admin/src/pages/operations/DiamondLedgersPage.tsx`
+- `admin/src/pages/operations/RewardRecordsPage.tsx`
+- `admin/src/pages/operations/AiCallLogsPage.tsx`
+- `admin/src/api/config.ts`
+- `admin/src/api/operations.ts`
+- `admin/src/router/routes.tsx`
+- `admin/src/types/config.ts`
+- `admin/src/types/operations.ts`
 
 ### 3. 小程序
 
-已完成：
+本日小程序 lane 主要补齐：
 
-- uni-app + Vue 3 + TypeScript 基础工程。
-- Pinia auth/user store。
-- 请求层自动读取登录 session 并注入 Bearer token。
-- 上传接口通过 `uni.uploadFile` 注入 Bearer token。
-- 页面骨架：
-  - 登录页
+- `miniapp/pages.json` 和 `miniapp/src/pages.json` 补齐 5 tab 和页面注册，使用中文标题与紫色选中态。
+- `CenterCreateTab.vue` 补齐中间“创作”强调按钮。
+- `stores/config.ts` 统一默认运行配置、中文文案、钻石、充值、奖励、结果和记录页面文案。
+- 已补齐或重写主要页面：
   - 首页
-  - 图片类型列表
-  - 图片类型详情
-  - 上传生成页
-  - 生成状态页
+  - 分类
+  - 创作/上传
+  - 生成状态/结果
+  - 充值中心
+  - 广告奖励
+  - 邀请好友
+  - 我的
   - 生成历史
-  - 个人中心
-  - 余额
-  - 钻石流水
   - 订单记录
   - 充值记录
-  - 广告奖励记录
-  - 邀请奖励记录
-- API 响应兼容 snake_case 和 camelCase。
-- 登录响应类型已兼容后端 `user` 字段。
+  - 钻石流水
+  - 模板列表
+  - 模板详情
+  - 登录页
+- 广告奖励读取 `/api/ad-rewards/profile`，广告位 ID 只来自后端 profile，不再硬编码测试广告位。
+- 充值读取 `/api/recharge/packages`，下单使用 `/api/recharge/orders`，微信支付参数只使用后端返回值。
+- 生成链路继续使用上传、创建生成任务、查询详情、重试等现有 API 封装。
+- 小程序未加入任何 AI Key、COS Secret、微信支付密钥、COS 签名算法或 AppSecret。
 
-### 4. 项目规则
+主要相关文件：
 
-已建立项目级规则：
+- `miniapp/src/pages/home/index.vue`
+- `miniapp/src/pages/category/index.vue`
+- `miniapp/src/pages/generate/upload/index.vue`
+- `miniapp/src/pages/generate/status/index.vue`
+- `miniapp/src/pages/rewards/ad/index.vue`
+- `miniapp/src/pages/rewards/invite/index.vue`
+- `miniapp/src/pages/profile/index.vue`
+- `miniapp/src/pages/history/index.vue`
+- `miniapp/src/pages/orders/index.vue`
+- `miniapp/src/pages/recharge-records/index.vue`
+- `miniapp/src/pages/wallet/balance/index.vue`
+- `miniapp/src/pages/wallet/diamond-records/index.vue`
+- `miniapp/src/components/CenterCreateTab.vue`
+- `miniapp/src/stores/config.ts`
+- `miniapp/src/styles/common.scss`
+- `miniapp/uni.scss`
 
-- `AGENTS.md`
-- `.codex/skills/project-progress-report/SKILL.md`
+## 配置归属原则
 
-每次任务结束必须用中文报告：
+所有敏感配置和业务可调参数都应由管理后台配置、后端保存和执行：
 
-- `完成度`
-- `已完成`
-- `验证`
-- `剩余风险`
-- `下一步`
+- 腾讯 COS：SecretId、SecretKey、Bucket、Region、访问域名、存储路径、签名和上传逻辑都在后端。
+- AI Provider：API Key、Base URL、模型名、超时、最大 token、启用状态都在后端/管理后台。
+- 微信小程序：AppID、AppSecret 等只在后端和管理后台配置，小程序不保存 AppSecret。
+- 微信支付：商户号、证书序列号、私钥、API v3 Key、通知地址都在后端/管理后台。
+- 微信广告：广告位 ID、奖励钻石、每日上限、启用状态由管理后台配置，后端 profile 下发小程序需要的非敏感字段。
+- 充值套餐、奖励规则、邀请规则、首充/注册/广告奖励都应由管理后台配置。
 
-## 当前验证结果
+小程序只消费后端下发的运行配置和接口结果，不写死密钥、不实现 COS 签名、不暴露支付签名算法。
 
-最后一次验证结果：
+## 当前验证状态
 
-```bash
-docker run --rm -v "D:/images2-pro/backend:/app" -w /app php:8.3-cli php artisan test
-```
+今天后半段按用户要求未跑以下动作：
 
-结果：
+- 未启动 Docker。
+- 未跑 Laravel PHPUnit。
+- 未跑 admin build/typecheck。
+- 未跑 miniapp build/typecheck。
+- 未接真实微信、COS、AI、支付、广告数据。
 
-```text
-OK (18 tests, 123 assertions)
-```
-
-```bash
-cd admin
-npm run build
-```
-
-结果：通过。仅有 Vite chunk size warning。
-
-```bash
-cd miniapp
-npm run typecheck
-npm run build:mp-weixin
-```
-
-结果：通过。仅有 Sass `@import` 和 legacy JS API deprecation warning。
-
-## 换电脑后启动步骤
-
-### 1. 克隆仓库
-
-```bash
-git clone https://github.com/jassonmisy8918-source/image2-card.git
-cd image2-card
-```
-
-仓库已经提交三端本地开发 `.env` 文件，里面只有本地默认值和空密钥占位。真实微信、COS、支付、AI Provider 密钥需要在新电脑或部署环境里再填写。
-
-### 2. 后端依赖
-
-如果新电脑没有 PHP 和 Composer，可以继续用 Docker：
-
-```bash
-docker run --rm -v "%cd%/backend:/app" -w /app composer:2 composer install --no-interaction
-docker run --rm -v "%cd%/backend:/app" -w /app php:8.3-cli php artisan test
-```
-
-PowerShell 下如果 `%cd%` 不生效，使用绝对路径，例如：
+已知只读汇总：
 
 ```powershell
-docker run --rm -v "D:/images2-pro/backend:/app" -w /app composer:2 composer install --no-interaction
-docker run --rm -v "D:/images2-pro/backend:/app" -w /app php:8.3-cli php artisan test
+git status --short -- . ':!.omx'
+git diff --stat -- . ':!.omx'
+git diff --name-only -- . ':!.omx'
 ```
 
-### 3. 管理后台依赖
+结果概况：
 
-Node 建议使用 20 或 22：
+- 71 个已跟踪文件变更。
+- 约 6145 行新增、540 行删除。
+- 另有新增页面、API 封装、迁移、测试文件和 `.codex/skills` 文件未跟踪。
+- Git 输出大量 LF/CRLF 转换警告，后续提交前需要确认换行策略。
 
-```bash
-cd admin
-npm install
-npm run dev
-```
+历史验证说明：
 
-接口默认 base URL 是 `/admin`。如需指向本地 Laravel 服务，设置：
+- 在今天切换到“先补功能、不测试”策略前，曾跑通过后端 PHPUnit、管理端构建、小程序 typecheck/build，但这些结果不能覆盖本轮之后的大量新增改动。
+- 后端 subagent 本轮只报告做过 `git diff --check -- backend` 和 UTF-8 静态扫描。
+- 管理端 subagent 本轮只报告做过 LSP diagnostics。
+- 小程序 subagent 本轮只报告做过敏感配置、硬编码广告位、明显乱码静态扫描。
 
-```bash
-VITE_API_BASE_URL=http://127.0.0.1:8000/admin
-```
+## 已知风险
 
-### 4. 小程序依赖
+- 微信支付真实退款、查单、关单和平台证书自动拉取仍未完成。
+- 后台订单退款目前更接近本地退款/扣回钻石骨架，不是完整微信支付退款闭环。
+- 微信小程序广告组件、广告完成回调和后端 reward token 防重仍需真机验证。
+- COS 上传和 AI 生成虽然已补齐服务层代码，但仍需真实配置、真实文件和队列环境验证。
+- 管理端多个列表依赖后端分页、筛选和 total 字段，未做真实接口运行验证。
+- 小程序页面未编译、未真机预览，可能有 uni-app 平台细节、样式或类型问题。
+- `pages/static-showcase/index.vue` 未注册到 `pages.json`，当前重点是业务页面，不是静态原型页。
+- 当前工作树未提交，且包含多路 subagent 生成的大范围改动，提交前需要人工或 agent 做一次集中 code review。
 
-```bash
-cd miniapp
-npm install
-npm run dev:mp-weixin
-```
+## 下次继续开发建议
 
-构建后用微信开发者工具导入：
+优先级建议如下：
+
+### P0：补完微信支付闭环
+
+1. 完成微信支付真实退款 API。
+2. 补查单、关单、退款单查询。
+3. 补平台证书自动拉取和验签缓存。
+4. 将后台退款从“本地骨架”升级为“微信退款成功后再扣回/冲正”。
+5. 补失败重试、幂等和操作日志。
+
+### P1：服务器级整体验证
+
+1. 在服务器或性能足够的机器上启动 Docker/数据库/Redis/队列。
+2. 跑 Laravel migration 和 PHPUnit。
+3. 跑 admin typecheck/build。
+4. 跑 miniapp typecheck/build:mp-weixin。
+5. 用真实或沙箱配置联调 COS、AI、微信登录、微信支付、广告奖励。
+
+### P2：接口契约对齐
+
+1. 对齐管理端和后端的分页、筛选、详情字段。
+2. 对齐小程序充值、广告奖励、生成任务、订单、流水字段。
+3. 固化 API 响应类型，减少 camelCase/snake_case 双写的长期维护成本。
+
+### P3：上线准备
+
+1. 整理 `.env.example` 和部署文档。
+2. 补 Docker Compose：MySQL、Redis、Laravel queue。
+3. 做安全 review：管理端 token、敏感字段响应、签名算法、回调验签、操作审计。
+4. 做视觉 QA：小程序按 `ui-figma.json` 和 `ui-figma.md` 逐页检查。
+
+## 下次开工推荐指令
+
+如果继续补功能，建议直接从这里开始：
 
 ```text
-miniapp/dist/build/mp-weixin
+继续补微信支付真实退款/查单/关单和平台证书自动拉取；仍然先不跑 Docker，先把功能代码补齐，最后服务器上整体验证。
 ```
 
-## 重要安全边界
-
-- 小程序不能保存 AI Key、COS Secret、微信支付密钥。
-- 管理后台可以提交敏感配置，但不能把敏感配置保存到浏览器 storage。
-- 后端必须拥有所有第三方密钥、签名、支付回调验签和 COS/AI 调用。
-- 当前后台 access token 存在 `localStorage`，后续若要提高安全性，应改为 httpOnly cookie 或更短期 token 策略。
-
-## 已知风险和警告
-
-- 后台 token 存 `localStorage`，如果后台发生 XSS，token 可被脚本读取。
-- 微信登录仍是 mock openid，需要接真实微信 `jscode2session`。
-- COS 上传仍是占位返回，需要真实转存腾讯云 COS。
-- AI Provider 调用仍是占位，需要真实 OpenAI-compatible 请求、超时、重试、日志和结果入库。
-- 微信支付 API v3 下单和回调验签仍未实现。
-- 激励视频广告服务端防重复、每日上限和奖励规则还需要完整实现。
-- 邀请关系、邀请奖励、首充/首次生成奖励还只是服务边界，未完整业务闭环。
-- 管理后台 build 有 chunk size warning，后续可用动态 import 拆路由。
-- 小程序 Sass 有 `@import` deprecation warning，后续可切 `@use`。
-
-## 下一步开发优先级
-
-### P0：真实主链路
-
-1. 接入微信 `jscode2session`
-   - 使用 AppID/AppSecret 从服务端请求微信接口。
-   - 保存 openid/unionid。
-   - 处理微信接口失败和 code 失效。
-   - 保持当前 `sessionToken` 返回结构不变。
-
-2. 实现 COS 上传
-   - 后端接收小程序上传文件。
-   - 校验 MIME、大小和用户身份。
-   - 上传到腾讯云 COS。
-   - 写入 `uploads` 表。
-   - 返回 upload id、url、cos_key。
-
-3. 实现 AI 生成任务队列
-   - 生成任务创建时扣钻。
-   - Laravel Queue 处理任务。
-   - 调用启用的 AI Provider。
-   - 写 `ai_call_logs`。
-   - 输出图片转存 COS。
-   - 写 `generated_images`。
-   - 失败、超时、异常自动退款。
-
-4. 实现微信支付 API v3
-   - 充值套餐管理。
-   - 统一下单。
-   - 签名。
-   - 支付回调验签。
-   - 支付成功入账钻石并写流水。
-
-### P1：奖励和增长闭环
-
-1. 激励视频广告奖励
-   - 校验 reward_token 防重复。
-   - 每日上限。
-   - 后台配置奖励数量和启用状态。
-   - 写 `ad_reward_records`、`reward_records`、`diamond_ledgers`。
-
-2. 邀请关系和奖励
-   - 注册时绑定 inviter。
-   - 防重复绑定。
-   - 邀请奖励规则。
-   - 邀请统计页面。
-
-3. 首次生成、首次充值、注册赠送
-   - 基于 `reward_rules` 做统一规则判断。
-   - 支持开关、数量、条件、领取限制。
-
-### P2：后台运营能力
-
-1. 列表页完善筛选、分页、详情。
-2. 操作日志写入 `admin_operation_logs`。
-3. 生成任务重试/退款操作。
-4. 用户钻石人工调整。
-5. 配置修改审计。
-
-### P3：体验和发布准备
-
-1. 小程序页面接真实数据和 loading/error/empty 状态。
-2. 管理后台路由懒加载，处理 chunk warning。
-3. 补 Docker Compose：MySQL 8、Redis、Laravel Queue。
-4. 补 `.env.example`。
-5. 部署文档和队列 worker 文档。
-
-## 推荐下一次开工任务
-
-下一次建议直接做：
+如果准备验证，建议直接从这里开始：
 
 ```text
-实现后端 COS 上传闭环：配置读取、文件校验、上传腾讯云 COS、写 uploads 表、返回小程序可用的 upload id/url，并补测试。
+开始服务器整体验证：先跑后端迁移和 PHPUnit，再跑 admin build/typecheck，再跑 miniapp build:mp-weixin，最后做 COS、AI、支付、广告奖励真实链路联调。
 ```
-
-原因：
-
-- 小程序生成必须先有真实上传图。
-- AI 生成结果也需要复用 COS 存储能力。
-- COS 完成后，再接 AI Provider 会更顺。

@@ -7,6 +7,7 @@ return [
         'miniapp' => [
             'appid' => env('WECHAT_MINIAPP_APPID'),
             'secret' => env('WECHAT_MINIAPP_SECRET'),
+            'mock_login' => (bool) env('WECHAT_MINIAPP_MOCK_LOGIN', false),
         ],
         'pay' => [
             'appid' => env('WECHAT_PAY_APPID'),
@@ -14,6 +15,7 @@ return [
             'api_v3_key' => env('WECHAT_PAY_API_V3_KEY'),
             'serial_no' => env('WECHAT_PAY_CERT_SERIAL_NO'),
             'private_key' => env('WECHAT_PAY_PRIVATE_KEY'),
+            'platform_certificate_path' => env('WECHAT_PAY_PLATFORM_CERTIFICATE_PATH'),
             'notify_url' => env('WECHAT_PAY_NOTIFY_URL'),
         ],
     ],

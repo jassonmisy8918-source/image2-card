@@ -60,3 +60,49 @@ Categories support at most two levels. Enforce this in:
 - backend validation
 - admin form validation
 - database constraints or service-level guard
+
+## Configuration Ownership
+
+Runtime configuration is admin-managed and backend-owned. The mini program must never store or calculate provider secrets, COS signatures, payment signatures, AI keys, or WeChat AppSecret values.
+
+Backend-owned sensitive configuration:
+
+- Tencent COS SecretId, SecretKey, bucket, region, domain, object key generation, upload signing, and transfer logic.
+- AI provider API key, base URL, model, timeout, token limits, and enabled state.
+- WeChat mini program AppID/AppSecret and `jscode2session` exchange.
+- WeChat Pay merchant configuration, private key, certificate serial number, API v3 key, notify URL, signature creation, and callback verification.
+- WeChat rewarded-ad unit ID, reward diamonds, daily limit, and enabled state.
+
+Admin owns the editable UI for these values. Sensitive fields may be submitted to backend config APIs, but must not be persisted in browser storage after submission.
+
+The mini program consumes only non-sensitive runtime fields from backend APIs. For example, rewarded ads should call `/api/ad-rewards/profile` and use the returned ad unit ID, reward amount, daily quota, and enabled state instead of hardcoding ad config.
+
+## Current Verification Boundary
+
+As of 2026-04-24, the codebase has moved from skeleton toward feature-complete integration, but the latest broad backend/admin/miniapp changes have not been tested end-to-end. Treat current code as implementation-complete enough for review, not production-ready.
+
+Before claiming release readiness, run:
+
+- backend migrations and PHPUnit
+- admin typecheck/build
+- miniapp typecheck/build for WeChat
+- COS upload with real configuration
+- AI generation queue with real provider configuration
+- WeChat login, payment, refund, callback verification, and rewarded-ad flows
+
+## WeChat Pay Lifecycle
+
+Payment orders now distinguish the local order status from WeChat-side transaction/refund state:
+
+- `pending`: local recharge order created, JSAPI prepay returned or pending payment.
+- `paid`: WeChat transaction is `SUCCESS`; diamonds have been credited once.
+- `closed`: unpaid WeChat order was closed or queried as terminal unpaid.
+- `refund_pending`: WeChat refund request was accepted but refund status is not yet `SUCCESS`.
+- `refund_failed`: WeChat refund status is `ABNORMAL` or `CLOSED`; manual review is required.
+- `refunded`: WeChat refund status is `SUCCESS`; diamonds have been reversed once.
+
+Admin refund must call the WeChat Pay refund API first. Local diamond reversal happens only after a refund response or refund query confirms `SUCCESS`. This avoids deducting diamonds for a refund that WeChat has not completed.
+
+Admin close is only valid for `pending` orders and calls the WeChat Pay close-order API. Admin query operations should be used to sync local state before manual intervention when payment or refund status is uncertain.
+
+Platform certificate refresh is backend-owned. The admin UI can trigger a backend download from `/v3/certificates`; the backend decrypts the certificate with the API v3 key, stores it under `storage/app/wechat-pay/`, and updates `system_configs` so callback verification can use the latest certificate path.

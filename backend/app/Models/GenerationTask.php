@@ -32,6 +32,11 @@ class GenerationTask extends BaseModel
         return $this->belongsTo(ImageType::class);
     }
 
+    public function upload(): BelongsTo
+    {
+        return $this->belongsTo(Upload::class);
+    }
+
     public function generatedImages(): HasMany
     {
         return $this->hasMany(GeneratedImage::class);

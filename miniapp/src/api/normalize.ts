@@ -1,4 +1,19 @@
-import type { AuthSession } from '@/types';
+import type {
+  AdRewardProfile,
+  AuthSession,
+  BalanceOverview,
+  DiamondLedgerItem,
+  GenerationTask,
+  ImageCategory,
+  ImageType,
+  InviteInfo,
+  OrderRecord,
+  RechargeOrderResult,
+  RechargePackage,
+  RechargeRecord,
+  RewardRecord,
+  WechatPaymentParams
+} from '@/types';
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
   return Object.prototype.toString.call(value) === '[object Object]';
@@ -121,4 +136,259 @@ export function readUploadId(payload: unknown): string | undefined {
   }
 
   return readUploadIdFromObject(normalized);
+}
+
+export function normalizeListResponse<T>(
+  payload: { items?: T[]; data?: T[] } | T[] | null | undefined,
+  normalizeItem: (item: T) => T
+): { items: T[] } {
+  const source = Array.isArray(payload) ? payload : payload?.items ?? payload?.data ?? [];
+  return {
+    items: source.map((item) => normalizeItem(normalizeApiValue(item)))
+  };
+}
+
+function readNumber(value: unknown, fallback = 0): number {
+  const numberValue = typeof value === 'number' ? value : Number(value);
+  return Number.isFinite(numberValue) ? numberValue : fallback;
+}
+
+function readString(value: unknown, fallback = ''): string {
+  return typeof value === 'string' && value.length > 0 ? value : fallback;
+}
+
+function readBoolean(value: unknown, fallback: boolean): boolean {
+  return typeof value === 'boolean' ? value : fallback;
+}
+
+function readStringArray(value: unknown): string[] {
+  return Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string' && item.length > 0) : [];
+}
+
+function collectImageUrls(value: unknown): string[] {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+
+  return value
+    .map((item) => {
+      if (typeof item === 'string') {
+        return item;
+      }
+
+      if (isPlainObject(item)) {
+        return readString(item.url ?? item.imageUrl ?? item.image_url);
+      }
+
+      return '';
+    })
+    .filter((url, index, all): url is string => url.length > 0 && all.indexOf(url) === index);
+}
+
+export function normalizeImageCategory(input: ImageCategory): ImageCategory {
+  const source = normalizeApiValue(input) as ImageCategory;
+
+  return {
+    id: String(source.id),
+    name: readString(source.name, '分类'),
+    summary: source.summary,
+    icon: source.icon,
+    typeCount: readNumber(source.typeCount),
+    children: Array.isArray(source.children) ? source.children.map(normalizeImageCategory) : []
+  };
+}
+
+export function normalizeImageType(input: ImageType): ImageType {
+  const source = normalizeApiValue(input) as ImageType;
+
+  return {
+    id: String(source.id),
+    categoryId: source.categoryId != null ? String(source.categoryId) : undefined,
+    name: readString(source.name, '图片模板'),
+    summary: source.summary,
+    description: source.description,
+    priceDiamonds: readNumber(source.priceDiamonds),
+    processingMinutes: readNumber(source.processingMinutes),
+    tags: readStringArray(source.tags),
+    samplePrompts: readStringArray(source.samplePrompts)
+  };
+}
+
+export function normalizeGenerationTask(input: GenerationTask): GenerationTask {
+  const source = normalizeApiValue(input) as GenerationTask;
+  const resultImages = [
+    ...collectImageUrls(source.resultImages),
+    ...collectImageUrls(source.generatedImages),
+    ...collectImageUrls(source.storedImages)
+  ].filter((url, index, all) => all.indexOf(url) === index);
+
+  return {
+    id: String(source.id),
+    imageTypeId: source.imageTypeId != null ? String(source.imageTypeId) : undefined,
+    imageTypeName: source.imageTypeName,
+    status: source.status,
+    progress: readNumber(source.progress),
+    generateCount: readNumber(source.generateCount ?? source.count, resultImages.length),
+    count: readNumber(source.count ?? source.generateCount, resultImages.length),
+    costDiamonds: readNumber(source.costDiamonds ?? source.diamonds),
+    diamonds: readNumber(source.diamonds ?? source.costDiamonds),
+    createdAt: source.createdAt,
+    updatedAt: source.updatedAt,
+    completedAt: source.completedAt,
+    prompt: source.prompt,
+    inputImageUrl: source.inputImageUrl,
+    resultImages,
+    generatedImages: collectImageUrls(source.generatedImages),
+    storedImages: collectImageUrls(source.storedImages),
+    failureReason: source.failureReason
+  };
+}
+
+export function normalizeRechargePackage(input: RechargePackage): RechargePackage {
+  const source = normalizeApiValue(input) as RechargePackage;
+
+  return {
+    id: source.id,
+    name: readString(source.name, '充值套餐'),
+    diamonds: readNumber(source.diamonds),
+    bonusDiamonds: readNumber(source.bonusDiamonds),
+    amountCents: readNumber(source.amountCents),
+    description: source.description ?? null,
+    isEnabled: readBoolean(source.isEnabled, true)
+  };
+}
+
+export function normalizeWechatPaymentParams(input?: WechatPaymentParams | null): WechatPaymentParams | null {
+  if (!input) {
+    return null;
+  }
+
+  const source = normalizeApiValue(input) as WechatPaymentParams;
+  const timeStamp = readString(source.timeStamp);
+  const nonceStr = readString(source.nonceStr);
+  const packageValue = readString(source.package);
+  const signType = readString(source.signType);
+  const paySign = readString(source.paySign);
+
+  if (!timeStamp || !nonceStr || !packageValue || !signType || !paySign) {
+    return null;
+  }
+
+  return {
+    timeStamp,
+    nonceStr,
+    package: packageValue,
+    signType,
+    paySign
+  };
+}
+
+export function normalizeOrderRecord(input: OrderRecord): OrderRecord {
+  const source = normalizeApiValue(input) as OrderRecord;
+
+  return {
+    id: source.id,
+    orderNo: readString(source.orderNo, String(source.id ?? '')),
+    title: source.title,
+    packageName: source.packageName ?? source.title,
+    amount: typeof source.amount === 'number' ? source.amount : undefined,
+    amountCents: typeof source.amountCents === 'number' ? source.amountCents : undefined,
+    diamonds: readNumber(source.diamonds),
+    status: readString(source.status, 'pending'),
+    createdAt: source.createdAt
+  };
+}
+
+export function normalizeRechargeRecord(input: RechargeRecord): RechargeRecord {
+  const source = normalizeApiValue(input) as RechargeRecord;
+
+  return {
+    id: source.id,
+    packageName: source.packageName ?? source.title ?? '充值到账',
+    title: source.title,
+    diamonds: readNumber(source.diamonds),
+    amount: typeof source.amount === 'number' ? source.amount : undefined,
+    amountCents: typeof source.amountCents === 'number' ? source.amountCents : undefined,
+    createdAt: source.createdAt
+  };
+}
+
+export function normalizeRewardRecord(input: RewardRecord): RewardRecord {
+  const source = normalizeApiValue(input) as RewardRecord;
+
+  return {
+    id: source.id,
+    title: readString(source.title, '奖励记录'),
+    type: source.type,
+    rewardDiamonds: readNumber(source.rewardDiamonds ?? source.diamonds),
+    diamonds: readNumber(source.diamonds ?? source.rewardDiamonds),
+    createdAt: source.createdAt,
+    status: readString(source.status, 'granted')
+  };
+}
+
+type RawRechargeOrderResult = RechargeOrderResult & {
+  payParams?: WechatPaymentParams;
+  payment?: WechatPaymentParams;
+};
+
+export function normalizeRechargeOrderResult(input: RawRechargeOrderResult): RechargeOrderResult {
+  const source = normalizeApiValue(input) as RawRechargeOrderResult;
+  const payment =
+    normalizeWechatPaymentParams(source.paymentParams) ??
+    normalizeWechatPaymentParams(source.payParams) ??
+    normalizeWechatPaymentParams(source.payment);
+
+  return {
+    order: source.order ? normalizeOrderRecord(source.order) : undefined,
+    paymentParams: payment ?? undefined
+  };
+}
+
+export function normalizeBalanceOverview(input: BalanceOverview): BalanceOverview {
+  const source = normalizeApiValue(input) as BalanceOverview;
+
+  return {
+    diamonds: readNumber(source.diamonds),
+    cashBalance: readNumber(source.cashBalance),
+    couponCount: readNumber(source.couponCount)
+  };
+}
+
+export function normalizeDiamondLedgerItem(input: DiamondLedgerItem): DiamondLedgerItem {
+  const source = normalizeApiValue(input) as DiamondLedgerItem;
+
+  return {
+    id: String(source.id),
+    title: source.title,
+    change: readNumber(source.change ?? source.amount),
+    amount: readNumber(source.amount ?? source.change),
+    balanceAfter: typeof source.balanceAfter === 'number' ? source.balanceAfter : undefined,
+    createdAt: source.createdAt,
+    source: source.source
+  };
+}
+
+export function normalizeAdRewardProfile(input: AdRewardProfile): AdRewardProfile {
+  const source = normalizeApiValue(input) as AdRewardProfile;
+
+  return {
+    adUnitId: readString(source.adUnitId),
+    rewardDiamonds: readNumber(source.rewardDiamonds),
+    dailyLimit: readNumber(source.dailyLimit),
+    todayClaimed: readNumber(source.todayClaimed),
+    isEnabled: readBoolean(source.isEnabled, true)
+  };
+}
+
+export function normalizeInviteInfo(input: InviteInfo): InviteInfo {
+  const source = normalizeApiValue(input) as InviteInfo;
+  const rules = Array.isArray(source.rules) ? source.rules.filter((rule): rule is string => typeof rule === 'string') : [];
+
+  return {
+    inviteCode: readString(source.inviteCode),
+    inviteCount: readNumber(source.inviteCount),
+    rewardDiamonds: readNumber(source.rewardDiamonds),
+    rules
+  };
 }

@@ -1,16 +1,26 @@
 <template>
   <view class="page">
-    <text class="section-title">Recharge Records</text>
-    <view v-if="items.length" class="stack">
+    <view class="page-hero">
+      <text class="page-title">{{ configStore.config.records.recharge_title }}</text>
+      <text class="page-subtitle">所有成功到账的充值记录</text>
+    </view>
+
+    <view v-if="loading" class="card section">
+      <text class="meta-text">充值记录加载中...</text>
+    </view>
+    <view v-else-if="items.length" class="stack section">
       <view v-for="item in items" :key="item.id" class="card">
         <view class="row-between">
-          <text class="title-sm">{{ item.packageName ?? item.package_name ?? item.title ?? 'Recharge' }}</text>
-          <text class="value-text">{{ item.diamonds }}</text>
+          <text class="title-sm">{{ item.packageName ?? item.title ?? '充值到账' }}</text>
+          <text class="value-small">+{{ item.diamonds }} {{ configStore.diamondUnit }}</text>
         </view>
-        <text class="meta-text">{{ item.createdAt ?? item.created_at ?? '-' }}</text>
+        <view class="row-between record-meta">
+          <text class="meta-text">{{ formatAmount(item) }}</text>
+          <text class="meta-text">{{ item.createdAt ?? '-' }}</text>
+        </view>
       </view>
     </view>
-    <EmptyState v-else text="No recharge records." />
+    <EmptyState v-else :text="configStore.config.records.empty_text" />
   </view>
 </template>
 
@@ -19,12 +29,46 @@ import { onMounted, ref } from 'vue';
 
 import { fetchRechargeRecords } from '@/api';
 import EmptyState from '@/components/EmptyState.vue';
+import { useConfigStore } from '@/stores';
 import type { RechargeRecord } from '@/types';
 
+const configStore = useConfigStore();
 const items = ref<RechargeRecord[]>([]);
+const loading = ref(true);
 
 onMounted(async () => {
-  const result = await fetchRechargeRecords();
-  items.value = result.items;
+  void configStore.loadConfig();
+  try {
+    const result = await fetchRechargeRecords();
+    items.value = result.items;
+  } catch {
+    items.value = [];
+  } finally {
+    loading.value = false;
+  }
 });
+
+function formatAmount(item: RechargeRecord): string {
+  const cents = item.amountCents;
+  if (typeof cents === 'number') {
+    return `¥${(cents / 100).toFixed(2)}`;
+  }
+
+  return typeof item.amount === 'number' ? `¥${item.amount.toFixed(2)}` : '-';
+}
 </script>
+
+<style scoped lang="scss">
+@import '../../../uni.scss';
+
+.value-small {
+  font-size: 28rpx;
+  line-height: 40rpx;
+  color: $brand-success;
+  font-weight: 700;
+}
+
+.record-meta {
+  margin-top: 16rpx;
+}
+</style>

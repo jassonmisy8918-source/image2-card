@@ -1,5 +1,6 @@
 export * from './auth';
 export * from './catalog';
+export * from './config';
 export * from './generation';
 export * from './me';
 export * from './recharge';

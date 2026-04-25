@@ -16,8 +16,13 @@ function isApiResponse<T>(value: unknown): value is ApiResponse<T> {
   return Boolean(
     value &&
       typeof value === 'object' &&
-      ('code' in value || 'message' in value || 'data' in value)
+      'code' in value &&
+      typeof (value as ApiResponse<T>).code === 'number'
   );
+}
+
+function isSuccessCode(code: number): boolean {
+  return code === 0 || code === 200;
 }
 
 export function request<T>(config: RequestConfig): Promise<T> {
@@ -35,12 +40,12 @@ export function request<T>(config: RequestConfig): Promise<T> {
 
         if (response.statusCode >= 200 && response.statusCode < 300) {
           if (isApiResponse<T>(body)) {
-            if (body.code === 0) {
+            if (isSuccessCode(body.code)) {
               resolve((body.data ?? null) as T);
               return;
             }
 
-            reject(new Error(body.message ?? 'Request failed'));
+            reject(new Error(body.message || '请求失败'));
             return;
           }
 
@@ -48,7 +53,7 @@ export function request<T>(config: RequestConfig): Promise<T> {
           return;
         }
 
-        reject(new Error(isApiResponse<T>(body) ? body.message ?? 'Request failed' : 'Request failed'));
+        reject(new Error(isApiResponse<T>(body) ? body.message || '请求失败' : '请求失败'));
       },
       fail: reject
     });

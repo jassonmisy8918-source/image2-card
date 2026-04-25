@@ -6,11 +6,12 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\RewardRule;
+use App\Services\AdminOperationLogService;
 use Illuminate\Http\Request;
 
 class AdminRewardRuleController extends Controller
 {
-    public function update(string $type, Request $request): array
+    public function update(string $type, Request $request, AdminOperationLogService $log): array
     {
         $data = $request->validate([
             'is_enabled' => ['required', 'boolean'],
@@ -20,6 +21,7 @@ class AdminRewardRuleController extends Controller
         ]);
 
         $rule = RewardRule::query()->updateOrCreate(['type' => $type], $data);
+        $log->record($request, 'reward_rules.update', 'reward_rule', (int) $rule->id, $rule->toArray());
 
         return $this->success(['rule' => $rule->toArray()]);
     }

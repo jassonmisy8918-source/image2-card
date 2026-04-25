@@ -1,0 +1,3 @@
+display_name: CEO Subagents
+short_description: CEO main loop with two subagents.
+default_prompt: Use the main process as integrator while two subagents perform bounded independent checks.

@@ -9,6 +9,7 @@ use App\Models\GenerationTask;
 use App\Models\ImageType;
 use App\Models\Upload;
 use App\Services\GenerationService;
+use App\Support\ApiContract;
 use Illuminate\Http\Request;
 
 class GenerationController extends Controller
@@ -30,7 +31,7 @@ class GenerationController extends Controller
 
         $task = $generation->create($request->user(), $imageType, $upload, $data);
 
-        return $this->accepted(['task' => $task->toArray()]);
+        return $this->accepted(['task' => ApiContract::generationTask($task->load(['imageType', 'upload', 'generatedImages']))]);
     }
 
     public function show(Request $request, GenerationTask $generationTask): array
@@ -39,6 +40,17 @@ class GenerationController extends Controller
             abort(404);
         }
 
-        return $this->success(['task' => $generationTask->load('generatedImages')->toArray()]);
+        return $this->success(['task' => ApiContract::generationTask($generationTask->load(['imageType', 'upload', 'generatedImages']))]);
+    }
+
+    public function retry(Request $request, GenerationTask $generationTask, GenerationService $generation): array
+    {
+        if ((int) $generationTask->user_id !== (int) $request->user()->id) {
+            abort(404);
+        }
+
+        $task = $generation->retry($generationTask);
+
+        return $this->accepted(['task' => ApiContract::generationTask($task->load(['imageType', 'upload', 'generatedImages']))]);
     }
 }

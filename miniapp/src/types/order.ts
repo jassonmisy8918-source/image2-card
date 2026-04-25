@@ -1,31 +1,69 @@
+export interface RechargePackage {
+  id: string | number;
+  name: string;
+  diamonds: number;
+  bonusDiamonds?: number;
+  amountCents?: number;
+  description?: string | null;
+  isEnabled?: boolean;
+}
+
+export interface WechatPaymentParams {
+  timeStamp: string;
+  nonceStr: string;
+  package: string;
+  signType: string;
+  paySign: string;
+}
+
+export interface RechargeOrderResult {
+  order?: OrderRecord;
+  paymentParams?: WechatPaymentParams;
+}
+
 export interface OrderRecord {
-  id: string;
+  id: string | number;
+  orderNo?: string;
   title?: string;
   packageName?: string;
-  package_name?: string;
-  amount: number;
-  status: 'paid' | 'pending' | 'closed';
+  amount?: number;
+  amountCents?: number;
+  diamonds: number;
+  status: 'paid' | 'pending' | 'closed' | 'refunded' | string;
   createdAt?: string;
-  created_at?: string;
 }
 
 export interface RechargeRecord {
-  id: string;
+  id: string | number;
   packageName?: string;
-  package_name?: string;
   title?: string;
   diamonds: number;
-  amount: number;
+  amount?: number;
+  amountCents?: number;
   createdAt?: string;
-  created_at?: string;
 }
 
 export interface RewardRecord {
-  id: string;
+  id: string | number;
   title: string;
-  rewardDiamonds: number;
-  reward_diamonds?: number;
+  type?: string;
+  rewardDiamonds?: number;
+  diamonds?: number;
   createdAt?: string;
-  created_at?: string;
-  status: 'granted' | 'pending';
+  status: 'granted' | 'pending' | 'failed' | string;
+}
+
+export interface InviteInfo {
+  inviteCode?: string;
+  inviteCount?: number;
+  rewardDiamonds?: number;
+  rules?: string[];
+}
+
+export interface AdRewardProfile {
+  adUnitId?: string;
+  rewardDiamonds?: number;
+  dailyLimit?: number;
+  todayClaimed?: number;
+  isEnabled?: boolean;
 }

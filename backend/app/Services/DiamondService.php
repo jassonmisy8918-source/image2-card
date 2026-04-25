@@ -14,7 +14,7 @@ class DiamondService
         return (int) $user->diamond_balance;
     }
 
-    public function debit(User $user, int $amount, string $sourceType, ?int $sourceId = null): void
+    public function debit(User $user, int $amount, string $sourceType, ?int $sourceId = null, ?string $remark = null): void
     {
         if ($amount <= 0) {
             return;
@@ -34,10 +34,11 @@ class DiamondService
             'balance_after' => $after,
             'source_type' => $sourceType,
             'source_id' => $sourceId,
+            'remark' => $remark,
         ]);
     }
 
-    public function credit(User $user, int $amount, string $sourceType, ?int $sourceId = null): void
+    public function credit(User $user, int $amount, string $sourceType, ?int $sourceId = null, ?string $remark = null): void
     {
         if ($amount <= 0) {
             return;
@@ -53,6 +54,7 @@ class DiamondService
             'balance_after' => $after,
             'source_type' => $sourceType,
             'source_id' => $sourceId,
+            'remark' => $remark,
         ]);
     }
 }

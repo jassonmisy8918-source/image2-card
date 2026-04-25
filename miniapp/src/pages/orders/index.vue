@@ -1,16 +1,31 @@
 <template>
   <view class="page">
-    <text class="section-title">Orders</text>
-    <view v-if="items.length" class="stack">
+    <view class="page-hero">
+      <text class="page-title">{{ configStore.config.records.orders_title }}</text>
+      <text class="page-subtitle">查看充值订单状态和支付结果</text>
+    </view>
+
+    <view v-if="loading" class="card section">
+      <text class="meta-text">订单加载中...</text>
+    </view>
+    <view v-else-if="items.length" class="stack section">
       <view v-for="item in items" :key="item.id" class="card">
         <view class="row-between">
-          <text class="title-sm">{{ item.title || item.packageName || item.package_name || 'Order' }}</text>
-          <text class="status-pill status-pill--warning">{{ item.status }}</text>
+          <text class="title-sm">{{ item.title || item.packageName || '充值订单' }}</text>
+          <text :class="['status-pill', statusClass(item.status)]">{{ statusText(item.status) }}</text>
         </view>
-        <text class="meta-text">{{ item.createdAt ?? item.created_at ?? '-' }}</text>
+        <view class="order-meta">
+          <text class="meta-text">订单号：{{ item.orderNo ?? item.id }}</text>
+          <text class="meta-text">金额：{{ formatAmount(item) }}</text>
+          <text class="meta-text">钻石：+{{ item.diamonds }}</text>
+          <text class="meta-text">{{ item.createdAt ?? '-' }}</text>
+        </view>
       </view>
     </view>
-    <EmptyState v-else text="No orders yet." />
+    <view v-else class="section stack">
+      <EmptyState :text="configStore.config.records.empty_text" />
+      <button class="secondary-button" @tap="goRecharge">去充值</button>
+    </view>
   </view>
 </template>
 
@@ -19,12 +34,67 @@ import { onMounted, ref } from 'vue';
 
 import { fetchOrders } from '@/api';
 import EmptyState from '@/components/EmptyState.vue';
+import { useConfigStore } from '@/stores';
 import type { OrderRecord } from '@/types';
 
+const configStore = useConfigStore();
 const items = ref<OrderRecord[]>([]);
+const loading = ref(true);
 
 onMounted(async () => {
-  const result = await fetchOrders();
-  items.value = result.items;
+  void configStore.loadConfig();
+  try {
+    const result = await fetchOrders();
+    items.value = result.items;
+  } catch {
+    items.value = [];
+  } finally {
+    loading.value = false;
+  }
 });
+
+function statusText(status: string): string {
+  const map: Record<string, string> = {
+    pending: '待支付',
+    paid: '已支付',
+    closed: '已关闭',
+    refunded: '已退款'
+  };
+
+  return map[status] ?? status;
+}
+
+function statusClass(status: string): string {
+  if (status === 'paid') {
+    return 'status-pill--success';
+  }
+
+  if (status === 'pending') {
+    return 'status-pill--warning';
+  }
+
+  return 'status-pill--danger';
+}
+
+function formatAmount(item: OrderRecord): string {
+  const cents = item.amountCents;
+  if (typeof cents === 'number') {
+    return `¥${(cents / 100).toFixed(2)}`;
+  }
+
+  return typeof item.amount === 'number' ? `¥${item.amount.toFixed(2)}` : '-';
+}
+
+function goRecharge() {
+  uni.navigateTo({ url: '/pages/wallet/balance/index' });
+}
 </script>
+
+<style scoped lang="scss">
+.order-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 8rpx;
+  margin-top: 16rpx;
+}
+</style>

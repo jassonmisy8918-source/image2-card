@@ -5,7 +5,9 @@ export interface ApiEnvelope<T> {
 }
 
 export interface ApiValidationEnvelope {
+  code?: number | string;
   message?: string;
+  data?: unknown;
   errors?: Record<string, string[] | string>;
 }
 

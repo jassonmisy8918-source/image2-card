@@ -6,11 +6,14 @@ import { DashboardPage } from '@/pages/dashboard/DashboardPage';
 import { DiamondLedgersPage } from '@/pages/operations/DiamondLedgersPage';
 import { GenerationTasksPage } from '@/pages/operations/GenerationTasksPage';
 import { ImageTypesPage } from '@/pages/catalog/ImageTypesPage';
+import { MiniappConfigPage } from '@/pages/configs/MiniappConfigPage';
 import { OrdersPage } from '@/pages/operations/OrdersPage';
+import { RechargePackagesPage } from '@/pages/operations/RechargePackagesPage';
 import { RewardRecordsPage } from '@/pages/operations/RewardRecordsPage';
 import { RewardRulesPage } from '@/pages/configs/RewardRulesPage';
 import { UsersPage } from '@/pages/operations/UsersPage';
 import { WechatAdConfigPage } from '@/pages/configs/WechatAdConfigPage';
+import { WechatMiniappConfigPage } from '@/pages/configs/WechatMiniappConfigPage';
 import { WechatPayConfigPage } from '@/pages/configs/WechatPayConfigPage';
 import type { AppRouteDefinition } from '@/types/router';
 
@@ -40,12 +43,28 @@ export const appRouteTable: AppRouteDefinition[] = [
     element: <ImageTypesPage />
   },
   {
+    key: 'miniapp-config',
+    path: '/configs/miniapp',
+    label: 'Miniapp Config',
+    requiresAuth: true,
+    description: 'Public miniapp copy and runtime switches.',
+    element: <MiniappConfigPage />
+  },
+  {
     key: 'ai-provider',
     path: '/configs/ai-provider',
     label: 'AI Provider',
     requiresAuth: true,
     description: 'OpenAI-compatible provider settings.',
     element: <AiProviderConfigPage />
+  },
+  {
+    key: 'wechat-miniapp',
+    path: '/configs/wechat-miniapp',
+    label: 'WeChat Miniapp',
+    requiresAuth: true,
+    description: 'Mini program AppID and AppSecret for server-side login.',
+    element: <WechatMiniappConfigPage />
   },
   {
     key: 'cos',
@@ -78,6 +97,14 @@ export const appRouteTable: AppRouteDefinition[] = [
     requiresAuth: true,
     description: 'Registration, invite, ad, first generation, and first recharge rewards.',
     element: <RewardRulesPage />
+  },
+  {
+    key: 'recharge-packages',
+    path: '/operations/recharge-packages',
+    label: 'Recharge Packages',
+    requiresAuth: true,
+    description: 'Diamond recharge package pricing and availability.',
+    element: <RechargePackagesPage />
   },
   {
     key: 'orders',

@@ -10,6 +10,7 @@ use App\Models\ImageType;
 use App\Models\Upload;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use Throwable;
 
 class GenerationService
@@ -57,5 +58,38 @@ class GenerationService
             'refunded_at' => now(),
             'finished_at' => now(),
         ])->save();
+    }
+
+    public function retry(GenerationTask $task): GenerationTask
+    {
+        if (! in_array($task->status, ['failed', 'cancelled'], true)) {
+            throw ValidationException::withMessages([
+                'task' => 'Only failed or cancelled generation tasks can be retried.',
+            ]);
+        }
+
+        $task = DB::transaction(function () use ($task): GenerationTask {
+            $lockedTask = GenerationTask::query()->lockForUpdate()->findOrFail($task->id);
+            $lockedTask->loadMissing('user');
+
+            if ($lockedTask->refunded_at !== null) {
+                $this->diamonds->debit($lockedTask->user, (int) $lockedTask->diamonds_cost, 'generation_retry', (int) $lockedTask->id);
+            }
+
+            $lockedTask->forceFill([
+                'status' => 'queued',
+                'failure_reason' => null,
+                'queued_at' => now(),
+                'started_at' => null,
+                'finished_at' => null,
+                'refunded_at' => null,
+            ])->save();
+
+            return $lockedTask;
+        });
+
+        ProcessGenerationTask::dispatch((int) $task->id);
+
+        return $task;
     }
 }

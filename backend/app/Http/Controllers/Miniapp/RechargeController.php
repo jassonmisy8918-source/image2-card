@@ -7,10 +7,24 @@ namespace App\Http\Controllers\Miniapp;
 use App\Http\Controllers\Controller;
 use App\Models\RechargePackage;
 use App\Services\WechatPayService;
+use App\Support\ApiContract;
 use Illuminate\Http\Request;
 
 class RechargeController extends Controller
 {
+    public function index(): array
+    {
+        return $this->success([
+            'items' => RechargePackage::query()
+                ->where('is_enabled', true)
+                ->orderBy('sort_order')
+                ->orderBy('id')
+                ->get()
+                ->map(fn (RechargePackage $package): array => ApiContract::rechargePackage($package))
+                ->all(),
+        ]);
+    }
+
     public function store(Request $request, WechatPayService $pay): array
     {
         $data = $request->validate([
@@ -19,7 +33,8 @@ class RechargeController extends Controller
 
         $package = RechargePackage::query()->findOrFail($data['package_id']);
 
-        return $this->accepted(['order' => $pay->createRechargeOrder($request->user(), $package)->toArray()]);
+        return $this->accepted($pay->createRechargePayment($request->user(), $package));
     }
+
 }
 

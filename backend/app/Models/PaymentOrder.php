@@ -16,12 +16,23 @@ class PaymentOrder extends BaseModel
         'diamonds' => 'integer',
         'prepay_payload' => 'array',
         'notify_payload' => 'array',
+        'query_payload' => 'array',
+        'close_payload' => 'array',
+        'refund_payload' => 'array',
         'paid_at' => 'datetime',
+        'closed_at' => 'datetime',
+        'refund_requested_at' => 'datetime',
+        'refunded_at' => 'datetime',
     ];
 
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    public function rechargePackage(): BelongsTo
+    {
+        return $this->belongsTo(RechargePackage::class);
     }
 }
 

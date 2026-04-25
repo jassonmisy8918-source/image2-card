@@ -1,38 +1,177 @@
 <template>
-  <view class="page">
-    <text class="section-title">Generation History</text>
-    <view v-if="items.length" class="stack">
-      <view v-for="item in items" :key="item.id" class="card" @tap="openTask(item.id)">
-        <view class="row-between">
-          <text class="title-sm">{{ item.imageTypeName ?? item.image_type_name ?? item.imageTypeId ?? item.image_type_id ?? '-' }}</text>
-          <text class="status-pill status-pill--success">{{ item.status }}</text>
-        </view>
-        <text class="meta-text">{{ item.createdAt ?? item.created_at ?? '-' }}</text>
+  <view class="page history-page">
+    <view class="page-hero">
+      <text class="page-title">任务</text>
+      <text class="page-subtitle">查看生成进度和历史结果</text>
+    </view>
+
+    <view class="tabs">
+      <view v-for="tab in tabs" :key="tab.value" :class="['tab', { 'tab--active': activeTab === tab.value }]" @tap="activeTab = tab.value">
+        {{ tab.label }}
       </view>
     </view>
-    <EmptyState v-else text="No generation history yet." />
+
+    <view v-if="loading" class="card section">
+      <text class="meta-text">生成历史加载中...</text>
+    </view>
+    <view v-else-if="filteredItems.length" class="stack section">
+      <view v-for="item in filteredItems" :key="item.id" class="history-card" @tap="openTask(item.id)">
+        <image v-if="coverImage(item)" class="history-cover" :src="coverImage(item)" mode="aspectFill" />
+        <view v-else class="history-cover">{{ statusText(item.status) }}</view>
+        <view class="history-body stack">
+          <view class="row-between">
+            <text class="title-sm">{{ taskName(item) }}</text>
+            <text :class="['status-pill', statusClass(item.status)]">{{ statusText(item.status) }}</text>
+          </view>
+          <text class="meta-text">{{ item.createdAt ?? '-' }}</text>
+          <text class="price-text">💎 {{ item.costDiamonds ?? item.diamonds ?? 0 }}</text>
+        </view>
+      </view>
+    </view>
+    <EmptyState v-else text="暂无生成记录" />
+    <CenterCreateTab />
   </view>
 </template>
 
 <script setup lang="ts">
-import { onMounted, ref } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 
 import { fetchMyGenerations } from '@/api';
+import CenterCreateTab from '@/components/CenterCreateTab.vue';
 import EmptyState from '@/components/EmptyState.vue';
 import type { GenerationTask } from '@/types';
 
 const items = ref<GenerationTask[]>([]);
+const loading = ref(true);
+const activeTab = ref('all');
+const tabs = [
+  { label: '全部', value: 'all' },
+  { label: '进行中', value: 'running' },
+  { label: '已完成', value: 'done' },
+  { label: '失败', value: 'failed' }
+];
+const filteredItems = computed(() => {
+  if (activeTab.value === 'all') {
+    return items.value;
+  }
+  if (activeTab.value === 'running') {
+    return items.value.filter((item) => ['pending', 'queued', 'processing'].includes(item.status));
+  }
+  if (activeTab.value === 'done') {
+    return items.value.filter((item) => ['done', 'succeeded'].includes(item.status));
+  }
+  return items.value.filter((item) => ['failed', 'cancelled'].includes(item.status));
+});
 
 onMounted(async () => {
   try {
     const result = await fetchMyGenerations();
-    items.value = result.items ?? result.data ?? [];
+    items.value = result.items;
   } catch {
     items.value = [];
+  } finally {
+    loading.value = false;
   }
 });
 
 function openTask(id: string) {
   uni.navigateTo({ url: `/pages/generate/status/index?id=${id}` });
 }
+
+function coverImage(item: GenerationTask): string {
+  return (
+    item.resultImages?.[0] ??
+    item.generatedImages?.[0] ??
+    item.storedImages?.[0] ??
+    item.inputImageUrl ??
+    ''
+  );
+}
+
+function taskName(item: GenerationTask): string {
+  return item.imageTypeName ?? String(item.imageTypeId ?? 'AI 图片');
+}
+
+function statusText(status: GenerationTask['status']) {
+  const statusMap: Record<string, string> = {
+    pending: '等待中',
+    queued: '排队中',
+    processing: '生成中',
+    done: '已完成',
+    succeeded: '已完成',
+    failed: '失败',
+    cancelled: '已取消'
+  };
+
+  return statusMap[status] ?? status;
+}
+
+function statusClass(status: GenerationTask['status']) {
+  if (status === 'failed' || status === 'cancelled') {
+    return 'status-pill--danger';
+  }
+
+  if (status === 'pending' || status === 'queued' || status === 'processing') {
+    return 'status-pill--warning';
+  }
+
+  return 'status-pill--success';
+}
 </script>
+
+<style scoped lang="scss">
+@import '../../../uni.scss';
+
+.history-page {
+  padding-bottom: 144rpx;
+}
+
+.tabs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16rpx;
+  margin-top: 32rpx;
+}
+
+.tab {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 64rpx;
+  border-radius: 16rpx;
+  background: #ffffff;
+  color: $text-muted;
+  font-size: 24rpx;
+}
+
+.tab--active {
+  border: 2rpx solid $brand-primary;
+  color: $brand-primary;
+}
+
+.history-card {
+  display: grid;
+  grid-template-columns: 128rpx minmax(0, 1fr);
+  gap: 24rpx;
+  padding: 24rpx;
+  border-radius: 32rpx;
+  background: #ffffff;
+  box-shadow: $shadow-soft;
+}
+
+.history-cover {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 128rpx;
+  height: 128rpx;
+  border-radius: 24rpx;
+  background: linear-gradient(135deg, #edebff 0%, #f3edff 100%);
+  color: $brand-primary;
+  font-size: 22rpx;
+}
+
+.history-body {
+  min-width: 0;
+}
+</style>

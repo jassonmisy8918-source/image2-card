@@ -10,6 +10,11 @@ use Illuminate\Http\Request;
 
 class AdRewardController extends Controller
 {
+    public function profile(Request $request, RewardService $reward): array
+    {
+        return $this->success($reward->adRewardProfile($request->user()));
+    }
+
     public function claim(Request $request, RewardService $reward): array
     {
         $data = $request->validate([
@@ -17,7 +22,11 @@ class AdRewardController extends Controller
             'ad_unit_id' => ['required', 'string'],
         ]);
 
-        return $this->success($reward->grant($request->user(), 'ad', 0, $data));
+        return $this->success($reward->claimAdReward(
+            $request->user(),
+            $data['reward_token'],
+            $data['ad_unit_id'],
+        ));
     }
 }
 

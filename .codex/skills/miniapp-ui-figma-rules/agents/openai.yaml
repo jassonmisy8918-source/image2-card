@@ -1,0 +1,4 @@
+interface:
+  display_name: "Miniapp UI Rules"
+  short_description: "Enforce this repo's miniapp Figma UI rules."
+  default_prompt: "Use this skill when building or refactoring the uni-app miniapp so pages, tokens, layout, and interactions match the repo's Figma rules."
