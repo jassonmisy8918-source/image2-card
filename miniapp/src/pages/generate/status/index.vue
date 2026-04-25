@@ -9,17 +9,31 @@
       <text v-if="task?.failureReason" class="error-text">
         {{ task.failureReason }}
       </text>
-      <button class="secondary-button" @tap="refresh">{{ configStore.config.status.refresh_text }}</button>
+      <text v-if="loadError" class="error-text">{{ loadError }}</text>
+      <view v-if="showProgress" class="progress-track">
+        <view class="progress-bar" :style="{ width: `${progressPercent}%` }" />
+      </view>
+      <button class="secondary-button" :loading="loading" :disabled="loading || !taskId" @tap="refresh">
+        {{ configStore.config.status.refresh_text }}
+      </button>
     </view>
 
     <view class="section card stack">
       <text class="section-title detail-title">任务详情</text>
-      <view v-for="row in detailRows" :key="row.label" class="detail-row">
-        <text class="meta-text">{{ row.label }}</text>
-        <text class="detail-value">{{ row.value }}</text>
+      <view v-if="loading" class="state-block">
+        <text class="meta-text">任务加载中...</text>
       </view>
-      <EmptyState v-if="!task && !loading" text="任务详情暂不可用" />
-      <text v-if="loading" class="meta-text">任务加载中...</text>
+      <view v-else-if="loadError" class="state-block">
+        <EmptyState :text="loadError" />
+        <button class="secondary-button compact-button" @tap="refresh">重新加载</button>
+      </view>
+      <template v-else-if="task">
+        <view v-for="row in detailRows" :key="row.label" class="detail-row">
+          <text class="meta-text">{{ row.label }}</text>
+          <text class="detail-value">{{ row.value }}</text>
+        </view>
+      </template>
+      <EmptyState v-else text="任务详情暂不可用" />
     </view>
 
     <view v-if="isCompleted" class="section stack">
@@ -43,9 +57,13 @@
       </view>
     </view>
 
-    <view v-else class="section stack">
+    <view v-else-if="showRetrySection" class="section stack">
       <button class="primary-button" :loading="retrying" :disabled="!canRetry" @tap="retryTask">重新生成</button>
-      <text class="meta-text">失败任务可直接重试；进行中的任务请稍后刷新。</text>
+      <text class="meta-text">失败任务可直接重试，系统会创建新的生成任务。</text>
+    </view>
+    <view v-else class="section card stack">
+      <text class="title-sm">{{ waitingTitle }}</text>
+      <text class="meta-text">{{ waitingDescription }}</text>
     </view>
   </view>
 </template>
@@ -56,6 +74,7 @@ import { onLoad, onShareAppMessage } from '@dcloudio/uni-app';
 
 import { fetchGeneration, retryGeneration } from '@/api';
 import EmptyState from '@/components/EmptyState.vue';
+import { REGENERATE_CONTEXT_KEY } from '@/constants/storage';
 import { useConfigStore } from '@/stores';
 import type { GenerationTask } from '@/types';
 
@@ -64,11 +83,32 @@ const taskId = ref('');
 const task = ref<GenerationTask | null>(null);
 const loading = ref(false);
 const retrying = ref(false);
+const loadError = ref('');
 
 const isCompleted = computed(() => ['done', 'succeeded'].includes(task.value?.status ?? ''));
 const canRetry = computed(() => Boolean(taskId.value && task.value?.status === 'failed'));
+const showRetrySection = computed(() => task.value?.status === 'failed');
+const showProgress = computed(() => Boolean(task.value && !isCompleted.value && !showRetrySection.value));
+const progressPercent = computed(() => Math.max(0, Math.min(100, Number(task.value?.progress ?? 0))));
 const pageTitle = computed(() => (isCompleted.value ? configStore.config.result.title : configStore.config.status.title));
 const resultImages = computed(() => collectImages(task.value));
+const waitingTitle = computed(() => {
+  if (task.value?.status === 'cancelled') {
+    return '任务已取消';
+  }
+  if (task.value?.status === 'processing') {
+    return '图片生成中';
+  }
+  if (task.value?.status === 'queued') {
+    return '任务排队中';
+  }
+  return '等待生成';
+});
+const waitingDescription = computed(() =>
+  task.value?.status === 'cancelled'
+    ? '该任务已取消，可返回创作页重新提交。'
+    : '任务完成后会在这里展示图片，并提供保存、分享和再来一张入口。'
+);
 const detailRows = computed(() => {
   const count = task.value?.generateCount ?? task.value?.count ?? resultImages.value.length;
 
@@ -127,14 +167,17 @@ onShareAppMessage(() => ({
 
 async function refresh() {
   if (!taskId.value) {
+    loadError.value = '缺少任务 ID，无法加载任务详情';
     return;
   }
 
+  loadError.value = '';
   loading.value = true;
   try {
     const result = await fetchGeneration(taskId.value);
     task.value = result.task;
-  } catch {
+  } catch (error) {
+    loadError.value = error instanceof Error ? error.message : '任务加载失败';
     uni.showToast({ title: '任务加载失败', icon: 'none' });
   } finally {
     loading.value = false;
@@ -194,8 +237,13 @@ function saveImage(url: string): Promise<void> {
 
 function regenerate() {
   const imageTypeId = task.value?.imageTypeId;
-  const query = imageTypeId ? `?imageTypeId=${imageTypeId}` : '';
-  uni.navigateTo({ url: `/pages/generate/upload/index${query}` });
+  if (imageTypeId) {
+    uni.setStorageSync(REGENERATE_CONTEXT_KEY, {
+      imageTypeId,
+      generateCount: task.value?.generateCount ?? task.value?.count ?? 1
+    });
+  }
+  uni.switchTab({ url: '/pages/generate/upload/index' });
 }
 
 async function retryTask() {
@@ -244,6 +292,26 @@ async function retryTask() {
   font-size: 24rpx;
   line-height: 36rpx;
   color: $brand-danger;
+}
+
+.progress-track {
+  overflow: hidden;
+  height: 12rpx;
+  border-radius: 8rpx;
+  background: rgba(108, 92, 231, 0.12);
+}
+
+.progress-bar {
+  height: 100%;
+  border-radius: 8rpx;
+  background: $brand-gradient;
+}
+
+.state-block {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16rpx;
 }
 
 .detail-title {

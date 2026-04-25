@@ -4,6 +4,7 @@ import type {
   AdminDiamondLedger,
   AdminGenerationTask,
   AdminListQuery,
+  AdminOperationLog,
   AdminOrder,
   AdminRewardRecord,
   AdminUser,
@@ -79,6 +80,8 @@ function normalizeRechargePackage(item: RechargePackage): RechargePackage {
 
 function normalizeOrder(item: AdminOrder): AdminOrder {
   const record = asRecord(item);
+  const prepayPayload = pick<JsonValue | null>(record, 'prepay_payload', 'prepayPayload');
+  const prepayRecord = asRecord(prepayPayload);
 
   return {
     ...item,
@@ -87,12 +90,16 @@ function normalizeOrder(item: AdminOrder): AdminOrder {
     package_name: pick<string | null>(record, 'package_name', 'packageName'),
     amount_cents: Number(pick(record, 'amount_cents', 'amountCents') ?? 0),
     payment_channel: pick<string | null>(record, 'payment_channel', 'paymentChannel'),
-    prepay_id: pick<string | null>(record, 'prepay_id', 'prepayId'),
+    prepay_id: pick<string | null>(record, 'prepay_id', 'prepayId') ?? pick<string | null>(prepayRecord, 'prepay_id'),
     transaction_id: pick<string | null>(record, 'transaction_id', 'transactionId'),
+    prepay_payload: prepayPayload,
+    query_payload: pick<JsonValue | null>(record, 'query_payload', 'queryPayload'),
+    close_payload: pick<JsonValue | null>(record, 'close_payload', 'closePayload'),
     refund_no: pick<string | null>(record, 'refund_no', 'refundNo'),
     wechat_refund_id: pick<string | null>(record, 'wechat_refund_id', 'wechatRefundId'),
     refund_status: pick<string | null>(record, 'refund_status', 'refundStatus'),
     refund_reason: pick<string | null>(record, 'refund_reason', 'refundReason'),
+    refund_payload: pick<JsonValue | null>(record, 'refund_payload', 'refundPayload'),
     paid_at: pick<string | null>(record, 'paid_at', 'paidAt'),
     closed_at: pick<string | null>(record, 'closed_at', 'closedAt'),
     refund_requested_at: pick<string | null>(record, 'refund_requested_at', 'refundRequestedAt'),
@@ -182,6 +189,19 @@ function normalizeAiCallLog(item: AdminAiCallLog): AdminAiCallLog {
   };
 }
 
+function normalizeAdminOperationLog(item: AdminOperationLog): AdminOperationLog {
+  const record = asRecord(item);
+
+  return {
+    ...item,
+    admin_user_id: pick<number | string | null>(record, 'admin_user_id', 'adminUserId'),
+    target_type: pick<string | null>(record, 'target_type', 'targetType'),
+    target_id: pick<number | string | null>(record, 'target_id', 'targetId'),
+    payload: pick<JsonValue | null>(record, 'payload'),
+    ip: pick<string | null>(record, 'ip')
+  };
+}
+
 function normalizePage<T>(payload: PaginatedData<T> | ItemsEnvelope<T>, normalizeItem?: (item: T) => T): PaginatedData<T> {
   if (Array.isArray((payload as PaginatedData<T>).data) && 'links' in payload) {
     const page = payload as PaginatedData<T>;
@@ -242,6 +262,11 @@ export function fetchOrders(params?: AdminListQuery): Promise<PaginatedData<Admi
   return fetchPage<AdminOrder>('/orders', params, normalizeOrder);
 }
 
+export async function fetchOrder(orderId: number | string): Promise<AdminOrder> {
+  const response = await http.get<ApiEnvelope<{ order: AdminOrder }>>(`/orders/${orderId}`);
+  return normalizeOrder(response.data.data.order);
+}
+
 export async function refundOrder(orderId: number | string, reason?: string): Promise<AdminOrder> {
   const response = await http.post<ApiEnvelope<{ order: AdminOrder }>>(`/orders/${orderId}/refund`, { reason });
   return normalizeOrder(response.data.data.order);
@@ -300,4 +325,8 @@ export function fetchRewardRecords(params?: AdminListQuery): Promise<PaginatedDa
 
 export function fetchAiCallLogs(params?: AdminListQuery): Promise<PaginatedData<AdminAiCallLog>> {
   return fetchPage<AdminAiCallLog>('/ai-call-logs', params, normalizeAiCallLog);
+}
+
+export function fetchAdminOperationLogs(params?: AdminListQuery): Promise<PaginatedData<AdminOperationLog>> {
+  return fetchPage<AdminOperationLog>('/admin-operation-logs', params, normalizeAdminOperationLog);
 }

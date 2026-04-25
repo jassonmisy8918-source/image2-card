@@ -14,6 +14,10 @@
     <view v-if="loading" class="card section">
       <text class="meta-text">生成历史加载中...</text>
     </view>
+    <view v-else-if="errorText" class="section stack">
+      <EmptyState :text="errorText" />
+      <button class="secondary-button" @tap="loadItems">重新加载</button>
+    </view>
     <view v-else-if="filteredItems.length" class="stack section">
       <view v-for="item in filteredItems" :key="item.id" class="history-card" @tap="openTask(item.id)">
         <image v-if="coverImage(item)" class="history-cover" :src="coverImage(item)" mode="aspectFill" />
@@ -43,6 +47,7 @@ import type { GenerationTask } from '@/types';
 
 const items = ref<GenerationTask[]>([]);
 const loading = ref(true);
+const errorText = ref('');
 const activeTab = ref('all');
 const tabs = [
   { label: '全部', value: 'all' },
@@ -63,16 +68,23 @@ const filteredItems = computed(() => {
   return items.value.filter((item) => ['failed', 'cancelled'].includes(item.status));
 });
 
-onMounted(async () => {
+onMounted(() => {
+  void loadItems();
+});
+
+async function loadItems() {
+  loading.value = true;
+  errorText.value = '';
   try {
     const result = await fetchMyGenerations();
     items.value = result.items;
-  } catch {
+  } catch (error) {
     items.value = [];
+    errorText.value = error instanceof Error ? error.message : '生成历史加载失败';
   } finally {
     loading.value = false;
   }
-});
+}
 
 function openTask(id: string) {
   uni.navigateTo({ url: `/pages/generate/status/index?id=${id}` });

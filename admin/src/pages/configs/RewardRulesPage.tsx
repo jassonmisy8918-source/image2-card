@@ -1,9 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
-import { Alert, Button, Form, Input, InputNumber, Select, Space, Switch, Tag, message } from 'antd';
+import { Alert, Button, Form, Input, InputNumber, Select, Space, Switch, Table, Tag, message } from 'antd';
 
 import { getApiErrorMessage } from '@/api/http';
-import { saveRewardRule } from '@/api/reward';
+import { fetchRewardRule, fetchRewardRules, saveRewardRule } from '@/api/reward';
 import { PageCard } from '@/components/PageCard';
 import type { RewardRule, RewardRulePayload, RewardRuleType } from '@/types/reward';
 import { rewardRuleTypes } from '@/types/reward';
@@ -21,9 +21,55 @@ interface RewardRuleFormValues extends Omit<RewardRulePayload, 'trigger_conditio
 export function RewardRulesPage(): JSX.Element {
   const [form] = Form.useForm<RewardRuleFormValues>();
   const [saving, setSaving] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [rules, setRules] = useState<RewardRule[]>([]);
   const [saveStatus, setSaveStatus] = useState<string | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [savedRule, setSavedRule] = useState<RewardRule | null>(null);
+
+  const fillRule = (rule: RewardRule): void => {
+    setSavedRule(rule);
+    form.setFieldsValue({
+      type: rule.type,
+      is_enabled: rule.is_enabled,
+      diamonds: rule.diamonds,
+      trigger_conditions: stringifyJsonField(rule.trigger_conditions),
+      claim_limits: stringifyJsonField(rule.claim_limits)
+    });
+  };
+
+  const loadRules = async (): Promise<void> => {
+    setLoading(true);
+    try {
+      const items = await fetchRewardRules();
+      setRules(items);
+      if (!savedRule && items[0]) {
+        fillRule(items[0]);
+      }
+    } catch (error) {
+      message.error(getApiErrorMessage(error, 'Failed to load reward rules'));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    void loadRules();
+  }, []);
+
+  const handleTypeChange = async (type: RewardRuleType): Promise<void> => {
+    const cachedRule = rules.find((rule) => rule.type === type);
+    if (cachedRule) {
+      fillRule(cachedRule);
+      return;
+    }
+
+    try {
+      fillRule(await fetchRewardRule(type));
+    } catch (error) {
+      message.error(getApiErrorMessage(error, 'Failed to load reward rule'));
+    }
+  };
 
   const submit = async (values: RewardRuleFormValues): Promise<void> => {
     setSaving(true);
@@ -38,15 +84,12 @@ export function RewardRulesPage(): JSX.Element {
         claim_limits: parseJsonField(values.claim_limits)
       });
 
-      setSavedRule(rule);
-      setSaveStatus('Reward rule saved');
-      form.setFieldsValue({
-        type: rule.type,
-        is_enabled: rule.is_enabled,
-        diamonds: rule.diamonds,
-        trigger_conditions: stringifyJsonField(rule.trigger_conditions),
-        claim_limits: stringifyJsonField(rule.claim_limits)
+      setRules((current) => {
+        const next = current.filter((item) => item.type !== rule.type);
+        return [...next, rule].sort((left, right) => rewardRuleTypes.indexOf(left.type) - rewardRuleTypes.indexOf(right.type));
       });
+      fillRule(rule);
+      setSaveStatus('Reward rule saved');
       message.success('Reward rule saved');
     } catch (error) {
       const errorMessage = getApiErrorMessage(error, 'Failed to save reward rule');
@@ -85,6 +128,7 @@ export function RewardRulesPage(): JSX.Element {
         <Form form={form} layout="vertical" onFinish={submit} initialValues={{ type: 'registration', is_enabled: false, diamonds: 0 }}>
           <Form.Item name="type" label="Rule type" rules={[{ required: true }]}>
             <Select
+              onChange={(type) => void handleTypeChange(type)}
               options={rewardRuleTypes.map((type) => ({
                 value: type,
                 label: type === 'ad'
@@ -115,6 +159,29 @@ export function RewardRulesPage(): JSX.Element {
             Save
           </Button>
         </Form>
+        <Table
+          loading={loading}
+          rowKey="type"
+          dataSource={rules}
+          pagination={false}
+          columns={[
+            { title: 'Rule type', dataIndex: 'type' },
+            {
+              title: 'Enabled',
+              dataIndex: 'is_enabled',
+              render: (value: boolean) => <Tag color={value ? 'success' : 'default'}>{value ? 'Yes' : 'No'}</Tag>
+            },
+            { title: 'Diamonds', dataIndex: 'diamonds' },
+            {
+              title: 'Action',
+              render: (_, record) => (
+                <Button size="small" onClick={() => fillRule(record)}>
+                  Edit
+                </Button>
+              )
+            }
+          ]}
+        />
       </Space>
     </PageCard>
   );

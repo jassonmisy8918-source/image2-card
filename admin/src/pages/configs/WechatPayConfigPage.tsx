@@ -5,7 +5,7 @@ import { Alert, Button, Form, Input, Space, Switch, Tag, message } from 'antd';
 import { downloadWechatPayCertificate, fetchWechatPayConfig, saveWechatPayConfig } from '@/api/config';
 import { getApiErrorMessage } from '@/api/http';
 import { PageCard } from '@/components/PageCard';
-import type { WechatPayConfig, WechatPayConfigPayload } from '@/types/config';
+import type { WechatPayCertificateDownloadResult, WechatPayConfig, WechatPayConfigPayload } from '@/types/config';
 
 import { normalizeOptionalString } from './formHelpers';
 
@@ -16,6 +16,7 @@ export function WechatPayConfigPage(): JSX.Element {
   const [saveStatus, setSaveStatus] = useState<string | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [savedConfig, setSavedConfig] = useState<WechatPayConfig | null>(null);
+  const [certificateResult, setCertificateResult] = useState<WechatPayCertificateDownloadResult | null>(null);
 
   useEffect(() => {
     void (async () => {
@@ -34,8 +35,6 @@ export function WechatPayConfigPage(): JSX.Element {
           private_key_path: config.private_key_path ?? undefined,
           platform_certificate_path: config.platform_certificate_path ?? undefined,
           notify_url: config.notify_url,
-          refund_notify_url: config.refund_notify_url ?? undefined,
-          order_expire_minutes: config.order_expire_minutes ?? undefined,
           is_enabled: config.is_enabled
         });
       } catch (error) {
@@ -58,8 +57,6 @@ export function WechatPayConfigPage(): JSX.Element {
         private_key_path: normalizeOptionalString(values.private_key_path),
         platform_certificate_path: normalizeOptionalString(values.platform_certificate_path),
         notify_url: values.notify_url,
-        refund_notify_url: normalizeOptionalString(values.refund_notify_url),
-        order_expire_minutes: values.order_expire_minutes ? Number(values.order_expire_minutes) : undefined,
         is_enabled: Boolean(values.is_enabled)
       });
 
@@ -73,8 +70,6 @@ export function WechatPayConfigPage(): JSX.Element {
         private_key_path: config.private_key_path ?? undefined,
         platform_certificate_path: config.platform_certificate_path ?? undefined,
         notify_url: config.notify_url,
-        refund_notify_url: config.refund_notify_url ?? undefined,
-        order_expire_minutes: config.order_expire_minutes ?? undefined,
         is_enabled: config.is_enabled
       });
       message.success('微信支付配置已保存');
@@ -96,6 +91,7 @@ export function WechatPayConfigPage(): JSX.Element {
       const result = await downloadWechatPayCertificate();
       const config = await fetchWechatPayConfig();
       setSavedConfig(config);
+      setCertificateResult(result);
       form.setFieldValue('platform_certificate_path', result.platform_certificate_path);
       setSaveStatus(`平台证书已下载：${result.platform_certificate_serial_no}`);
       message.success('微信支付平台证书已下载');
@@ -135,9 +131,23 @@ export function WechatPayConfigPage(): JSX.Element {
                 <span>
                   平台证书: <Tag color={savedConfig.platform_certificate_path ? 'success' : 'warning'}>{savedConfig.platform_certificate_path ? '已配置' : '未配置'}</Tag>
                 </span>
-                <span>
-                  订单过期: {savedConfig.order_expire_minutes ?? '-'} 分钟
-                </span>
+              </Space>
+            )}
+          />
+        ) : null}
+        {certificateResult ? (
+          <Alert
+            type="success"
+            showIcon
+            message={`最近下载平台证书：${certificateResult.platform_certificate_serial_no}`}
+            description={(
+              <Space direction="vertical" size="small">
+                <span>主证书路径: {certificateResult.platform_certificate_path}</span>
+                {(certificateResult.certificates ?? []).map((certificate) => (
+                  <span key={certificate.serial_no}>
+                    {certificate.serial_no}: {certificate.effective_time ?? '-'} 至 {certificate.expire_time ?? '-'}
+                  </span>
+                ))}
               </Space>
             )}
           />
@@ -158,16 +168,10 @@ export function WechatPayConfigPage(): JSX.Element {
           <Form.Item name="private_key_path" label="商户私钥路径">
             <Input placeholder="/secure/path/apiclient_key.pem" />
           </Form.Item>
-          <Form.Item name="platform_certificate_path" label="平台证书路径">
+          <Form.Item name="platform_certificate_path" label="平台证书路径/PEM">
             <Input placeholder="/secure/path/platform_cert.pem" />
           </Form.Item>
           <Form.Item name="notify_url" label="支付回调 URL" rules={[{ required: true }]}>
-            <Input />
-          </Form.Item>
-          <Form.Item name="refund_notify_url" label="退款回调 URL">
-            <Input placeholder="留空表示复用后端默认退款回调" />
-          </Form.Item>
-          <Form.Item name="order_expire_minutes" label="订单过期时间（分钟）">
             <Input />
           </Form.Item>
           <Form.Item name="is_enabled" label="启用" valuePropName="checked">

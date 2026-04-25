@@ -15,6 +15,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use RuntimeException;
+use Throwable;
 
 class WechatPayService
 {
@@ -149,9 +150,15 @@ class WechatPayService
     {
         $runtime = $this->resolveRuntimeConfig();
         $path = '/v3/pay/transactions/out-trade-no/' . rawurlencode((string) $order->order_no);
-        $transaction = $this->requestWechatPay($runtime, 'GET', $path, [], [
-            'mchid' => $runtime['mch_id'],
-        ]);
+        try {
+            $transaction = $this->requestWechatPay($runtime, 'GET', $path, [], [
+                'mchid' => $runtime['mch_id'],
+            ]);
+        } catch (Throwable $exception) {
+            $this->rememberOrderPayloadFailure($order, 'query_payload', 'sync_wechat_status', $exception);
+
+            throw $exception;
+        }
 
         return $this->applyTransactionState($order, $transaction);
     }
@@ -170,9 +177,17 @@ class WechatPayService
 
         $runtime = $this->resolveRuntimeConfig();
         $path = '/v3/pay/transactions/out-trade-no/' . rawurlencode((string) $order->order_no) . '/close';
-        $response = $this->requestWechatPay($runtime, 'POST', $path, [
-            'mchid' => $runtime['mch_id'],
-        ]);
+        try {
+            $response = $this->requestWechatPay($runtime, 'POST', $path, [
+                'mchid' => $runtime['mch_id'],
+            ]);
+        } catch (Throwable $exception) {
+            $this->rememberOrderPayloadFailure($order, 'close_payload', 'close_wechat_order', $exception, [
+                'reason' => $reason,
+            ]);
+
+            throw $exception;
+        }
 
         return DB::transaction(function () use ($order, $reason, $response): PaymentOrder {
             $order = PaymentOrder::query()->lockForUpdate()->findOrFail($order->id);
@@ -232,16 +247,28 @@ class WechatPayService
             $payload['transaction_id'] = $order->wechat_transaction_id;
         }
 
+        $existingRefundPayload = is_array($order->refund_payload) ? $order->refund_payload : [];
         $order->forceFill([
             'refund_no' => $refundNo,
             'refund_reason' => $reason,
             'refund_requested_at' => $order->refund_requested_at ?? now(),
-            'refund_payload' => [
+            'refund_payload' => array_merge($existingRefundPayload, [
                 'request' => $payload,
-            ],
+                'request_attempt_count' => (int) ($existingRefundPayload['request_attempt_count'] ?? 0) + 1,
+                'requested_at' => now()->toIso8601String(),
+            ]),
         ])->save();
 
-        $refund = $this->requestWechatPay($runtime, 'POST', '/v3/refund/domestic/refunds', $payload);
+        try {
+            $refund = $this->requestWechatPay($runtime, 'POST', '/v3/refund/domestic/refunds', $payload);
+        } catch (Throwable $exception) {
+            $this->rememberOrderPayloadFailure($order, 'refund_payload', 'refund_wechat_order', $exception, [
+                'refund_no' => $refundNo,
+                'reason' => $reason,
+            ]);
+
+            throw $exception;
+        }
 
         $order = $this->persistRefundState($order, $refundNo, $reason, $refund);
         if (($refund['status'] ?? null) === 'SUCCESS') {
@@ -256,11 +283,19 @@ class WechatPayService
         $order = PaymentOrder::query()->findOrFail($order->id);
         $refundNo = $this->resolveRefundNo($order, false);
         $runtime = $this->resolveRuntimeConfig();
-        $refund = $this->requestWechatPay(
-            $runtime,
-            'GET',
-            '/v3/refund/domestic/refunds/' . rawurlencode($refundNo),
-        );
+        try {
+            $refund = $this->requestWechatPay(
+                $runtime,
+                'GET',
+                '/v3/refund/domestic/refunds/' . rawurlencode($refundNo),
+            );
+        } catch (Throwable $exception) {
+            $this->rememberOrderPayloadFailure($order, 'refund_payload', 'query_wechat_refund', $exception, [
+                'refund_no' => $refundNo,
+            ]);
+
+            throw $exception;
+        }
 
         $order = $this->persistRefundState($order, $refundNo, $order->refund_reason ?? 'Refund query.', $refund);
         if (($refund['status'] ?? null) === 'SUCCESS') {
@@ -387,18 +422,41 @@ class WechatPayService
             throw new RuntimeException('Failed to encode Wechat Pay request payload.');
         }
 
-        $pending = Http::acceptJson()->withHeaders([
-            'Authorization' => $this->buildWechatPayAuthorization($runtime, $method, $pathWithQuery, $body),
-        ]);
+        $response = null;
+        $maxAttempts = $this->wechatPayRequestAttempts($method);
+        for ($attempt = 1; $attempt <= $maxAttempts; $attempt++) {
+            $pending = Http::acceptJson()->withHeaders([
+                'Authorization' => $this->buildWechatPayAuthorization($runtime, $method, $pathWithQuery, $body),
+            ]);
 
-        $response = match ($method) {
-            'GET' => $pending->get(self::API_BASE . $path, $query),
-            'POST' => $pending
-                ->withHeaders(['Content-Type' => 'application/json'])
-                ->withBody($body, 'application/json')
-                ->post(self::API_BASE . $path),
-            default => throw new RuntimeException('Unsupported Wechat Pay request method: ' . $method),
-        };
+            try {
+                $response = match ($method) {
+                    'GET' => $pending->get(self::API_BASE . $path, $query),
+                    'POST' => $pending
+                        ->withHeaders(['Content-Type' => 'application/json'])
+                        ->withBody($body, 'application/json')
+                        ->post(self::API_BASE . $path),
+                    default => throw new RuntimeException('Unsupported Wechat Pay request method: ' . $method),
+                };
+            } catch (Throwable $exception) {
+                if ($attempt >= $maxAttempts) {
+                    throw $exception;
+                }
+
+                usleep(200_000 * $attempt);
+                continue;
+            }
+
+            if (! $this->shouldRetryWechatPayResponse($response->status()) || $attempt >= $maxAttempts) {
+                break;
+            }
+
+            usleep(200_000 * $attempt);
+        }
+
+        if ($response === null) {
+            throw new RuntimeException('Wechat Pay request did not return a response.');
+        }
 
         if ($response->failed()) {
             throw new RuntimeException('Wechat Pay ' . $method . ' ' . $path . ' failed: ' . $response->body());
@@ -476,6 +534,32 @@ class WechatPayService
         });
     }
 
+    private function rememberOrderPayloadFailure(
+        PaymentOrder $order,
+        string $payloadColumn,
+        string $operation,
+        Throwable $exception,
+        array $context = [],
+    ): void {
+        DB::transaction(static function () use ($order, $payloadColumn, $operation, $exception, $context): void {
+            $lockedOrder = PaymentOrder::query()->lockForUpdate()->find($order->id);
+            if ($lockedOrder === null) {
+                return;
+            }
+
+            $payload = is_array($lockedOrder->{$payloadColumn}) ? $lockedOrder->{$payloadColumn} : [];
+            $failure = is_array($payload['latest_failure'] ?? null) ? $payload['latest_failure'] : [];
+            $payload['latest_failure'] = array_merge($context, [
+                'operation' => $operation,
+                'error' => $exception->getMessage(),
+                'attempt_count' => (int) ($failure['attempt_count'] ?? 0) + 1,
+                'failed_at' => now()->toIso8601String(),
+            ]);
+
+            $lockedOrder->forceFill([$payloadColumn => $payload])->save();
+        });
+    }
+
     private function applySuccessfulRefund(PaymentOrder $order, array $refund, string $reason): PaymentOrder
     {
         return DB::transaction(function () use ($order, $refund, $reason): PaymentOrder {
@@ -535,6 +619,16 @@ class WechatPayService
         } while (PaymentOrder::query()->where('refund_no', $refundNo)->exists());
 
         return $refundNo;
+    }
+
+    private function wechatPayRequestAttempts(string $method): int
+    {
+        return in_array($method, ['GET', 'POST'], true) ? 2 : 1;
+    }
+
+    private function shouldRetryWechatPayResponse(int $status): bool
+    {
+        return $status === 429 || $status >= 500;
     }
 
     private function buildWechatPayAuthorization(array $runtime, string $method, string $pathWithQuery, string $body): string

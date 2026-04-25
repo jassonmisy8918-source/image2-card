@@ -21,11 +21,12 @@ export function createEmptyPage<T>(): PaginatedData<T> {
 }
 
 const successStatuses = new Set(['paid', 'done', 'succeeded', 'granted', 'enabled', 'active', 'success']);
-const warningStatuses = new Set(['pending', 'queued', 'processing', 'created', 'refunding', 'refund_pending']);
-const dangerStatuses = new Set(['failed', 'cancelled', 'closed', 'refunded', 'disabled', 'error', 'timeout', 'refund_failed']);
+const warningStatuses = new Set(['pending', 'queued', 'processing', 'created', 'notpay', 'userpaying', 'refunding', 'refund_pending']);
+const dangerStatuses = new Set(['failed', 'cancelled', 'closed', 'revoked', 'payerror', 'abnormal', 'refunded', 'disabled', 'error', 'timeout', 'refund_failed']);
 
 const statusText: Record<string, string> = {
   active: '正常',
+  abnormal: '退款异常',
   cancelled: '已取消',
   closed: '已关闭',
   created: '已创建',
@@ -37,15 +38,19 @@ const statusText: Record<string, string> = {
   granted: '已发放',
   paid: '已支付',
   pending: '待处理',
+  notpay: '未支付',
+  payerror: '支付失败',
   processing: '处理中',
   queued: '排队中',
   refunded: '已退款',
+  revoked: '已撤销',
   refund_failed: '退款异常',
   refund_pending: '退款中',
   refunding: '退款中',
   success: '成功',
   succeeded: '已完成',
-  timeout: '超时'
+  timeout: '超时',
+  userpaying: '用户支付中'
 };
 
 const typeText: Record<string, string> = {

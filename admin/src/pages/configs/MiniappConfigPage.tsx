@@ -47,13 +47,6 @@ const defaultConfig: MiniappRuntimeConfig = {
     task_id_label: '任务 ID',
     refresh_text: '刷新'
   },
-  tabs: {
-    home: '首页',
-    category: '分类',
-    create: '创作',
-    tasks: '任务',
-    profile: '我的'
-  },
   units: {
     diamond: '钻石'
   },
@@ -70,7 +63,6 @@ function mergeMiniappConfig(config?: MiniappRuntimeConfig): MiniappRuntimeConfig
     home: { ...defaultConfig.home, ...config?.home },
     create: { ...defaultConfig.create, ...config?.create },
     status: { ...defaultConfig.status, ...config?.status },
-    tabs: { ...defaultConfig.tabs, ...config?.tabs },
     units: { ...defaultConfig.units, ...config?.units },
     features: { ...defaultConfig.features, ...config?.features }
   };

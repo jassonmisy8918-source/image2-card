@@ -258,7 +258,7 @@
             </view>
             <view class="mock-hero">
               <text class="mock-hero__title">邀请好友得钻石</text>
-              <text class="mock-hero__desc">最高可得 1000 钻石</text>
+              <text class="mock-hero__desc">按后端规则发放钻石</text>
             </view>
           </view>
         </StaticPhoneFrame>

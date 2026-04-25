@@ -28,7 +28,6 @@ export function WechatAdConfigPage(): JSX.Element {
           rewarded_video_ad_unit_id: config.rewarded_video_ad_unit_id,
           reward_diamonds: config.reward_diamonds,
           daily_limit: config.daily_limit,
-          cooldown_seconds: config.cooldown_seconds ?? undefined,
           is_enabled: config.is_enabled
         });
       } catch (error) {
@@ -48,7 +47,6 @@ export function WechatAdConfigPage(): JSX.Element {
         rewarded_video_ad_unit_id: values.rewarded_video_ad_unit_id,
         reward_diamonds: Number(values.reward_diamonds ?? 0),
         daily_limit: Number(values.daily_limit ?? 0),
-        cooldown_seconds: values.cooldown_seconds ? Number(values.cooldown_seconds) : undefined,
         is_enabled: Boolean(values.is_enabled)
       });
 
@@ -59,7 +57,6 @@ export function WechatAdConfigPage(): JSX.Element {
         rewarded_video_ad_unit_id: config.rewarded_video_ad_unit_id,
         reward_diamonds: config.reward_diamonds,
         daily_limit: config.daily_limit,
-        cooldown_seconds: config.cooldown_seconds ?? undefined,
         is_enabled: config.is_enabled
       });
       message.success('微信广告配置已保存');
@@ -94,9 +91,6 @@ export function WechatAdConfigPage(): JSX.Element {
                   每日上限: {savedConfig.daily_limit}
                 </span>
                 <span>
-                  冷却时间: {savedConfig.cooldown_seconds ?? 0} 秒
-                </span>
-                <span>
                   状态: <Tag color={savedConfig.is_enabled ? 'success' : 'default'}>{savedConfig.is_enabled ? '已启用' : '未启用'}</Tag>
                 </span>
               </Space>
@@ -114,9 +108,6 @@ export function WechatAdConfigPage(): JSX.Element {
             <InputNumber min={0} style={{ width: '100%' }} />
           </Form.Item>
           <Form.Item name="daily_limit" label="每日上限">
-            <InputNumber min={0} style={{ width: '100%' }} />
-          </Form.Item>
-          <Form.Item name="cooldown_seconds" label="领取冷却（秒）">
             <InputNumber min={0} style={{ width: '100%' }} />
           </Form.Item>
           <Form.Item name="is_enabled" label="启用" valuePropName="checked">

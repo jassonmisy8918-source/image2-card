@@ -10,6 +10,7 @@ import type {
   WechatAdConfigPayload,
   WechatMiniappConfig,
   WechatMiniappConfigPayload,
+  WechatPayCertificateDownloadResult,
   WechatPayConfig,
   WechatPayConfigPayload
 } from '@/types/config';
@@ -46,16 +47,10 @@ export async function saveWechatPayConfig(payload: WechatPayConfigPayload): Prom
   return response.data.data.config;
 }
 
-export async function downloadWechatPayCertificate(): Promise<{
-  platform_certificate_path: string;
-  platform_certificate_serial_no: string;
-}> {
-  const response = await http.post<
-    ApiEnvelope<{
-      platform_certificate_path: string;
-      platform_certificate_serial_no: string;
-    }>
-  >('/configs/wechat-pay/download-certificate');
+export async function downloadWechatPayCertificate(): Promise<WechatPayCertificateDownloadResult> {
+  const response = await http.post<ApiEnvelope<WechatPayCertificateDownloadResult>>(
+    '/configs/wechat-pay/download-certificate'
+  );
 
   return response.data.data;
 }

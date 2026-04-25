@@ -54,10 +54,14 @@ export interface AdminOrder {
   payment_channel?: string | null;
   prepay_id?: string | null;
   transaction_id?: string | null;
+  prepay_payload?: JsonValue | null;
+  query_payload?: JsonValue | null;
+  close_payload?: JsonValue | null;
   refund_no?: string | null;
   wechat_refund_id?: string | null;
   refund_status?: string | null;
   refund_reason?: string | null;
+  refund_payload?: JsonValue | null;
   paid_at?: string | null;
   closed_at?: string | null;
   refund_requested_at?: string | null;
@@ -151,5 +155,16 @@ export interface AdminAiCallLog {
   request_payload?: JsonValue | null;
   response_payload?: JsonValue | null;
   error_message?: string | null;
+  created_at?: string;
+}
+
+export interface AdminOperationLog {
+  id: number | string;
+  admin_user_id?: number | string | null;
+  action: string;
+  target_type?: string | null;
+  target_id?: number | string | null;
+  payload?: JsonValue | null;
+  ip?: string | null;
   created_at?: string;
 }

@@ -1,11 +1,13 @@
 import type { AdRewardProfile, InviteInfo } from '@/types';
 
 import { request } from './http';
-import { normalizeAdRewardProfile, normalizeInviteInfo } from './normalize';
+import { normalizeAdRewardProfile, normalizeInviteInfo, normalizeObjectResponse } from './normalize';
 
 export async function fetchAdRewardProfile(): Promise<AdRewardProfile> {
-  const result = await request<AdRewardProfile>({ url: '/api/ad-rewards/profile' });
-  return normalizeAdRewardProfile(result);
+  const result = await request<AdRewardProfile | { profile?: AdRewardProfile; adRewardProfile?: AdRewardProfile }>({
+    url: '/api/ad-rewards/profile'
+  });
+  return normalizeAdRewardProfile(normalizeObjectResponse<AdRewardProfile>(result, ['profile', 'adRewardProfile', 'ad_reward_profile']));
 }
 
 export function claimAdReward(payload: { rewardToken: string; adUnitId: string }): Promise<Record<string, unknown>> {
@@ -20,6 +22,8 @@ export function claimAdReward(payload: { rewardToken: string; adUnitId: string }
 }
 
 export async function fetchInviteInfo(): Promise<InviteInfo> {
-  const result = await request<InviteInfo>({ url: '/api/invite/info' });
-  return normalizeInviteInfo(result);
+  const result = await request<InviteInfo | { invite?: InviteInfo; inviteInfo?: InviteInfo; profile?: InviteInfo }>({
+    url: '/api/invite/info'
+  });
+  return normalizeInviteInfo(normalizeObjectResponse<InviteInfo>(result, ['invite', 'inviteInfo', 'invite_info', 'profile']));
 }

@@ -2,7 +2,11 @@
   <view class="page recharge-page">
     <view class="page-hero">
       <text class="page-title">💎 {{ balance?.diamonds ?? 0 }}</text>
-      <text class="page-subtitle">当前钻石余额</text>
+      <text class="page-subtitle">{{ balanceSubtitle }}</text>
+    </view>
+    <view v-if="balanceError" class="section stack">
+      <EmptyState :text="balanceError" />
+      <button class="secondary-button" @tap="loadBalance">重新加载余额</button>
     </view>
 
     <view class="section">
@@ -24,7 +28,11 @@
           <text class="package-price">{{ formatCents(packageAmount(item)) }}</text>
         </view>
       </view>
-      <EmptyState v-else :text="packagesError || '暂无可用充值套餐'" />
+      <view v-else-if="packagesError" class="stack">
+        <EmptyState :text="packagesError" />
+        <button class="secondary-button" @tap="loadPackages">重新加载套餐</button>
+      </view>
+      <EmptyState v-else text="暂无可用充值套餐" />
     </view>
 
     <view class="card stack payment-card">
@@ -53,11 +61,22 @@ const configStore = useConfigStore();
 const balance = ref<BalanceOverview | null>(null);
 const packages = ref<RechargePackage[]>([]);
 const packagesError = ref('');
+const balanceError = ref('');
 const selectedPackageId = ref('');
 const paying = ref(false);
+const balanceLoading = ref(true);
 const loadingPackages = ref(true);
 
 const selectedPackage = computed(() => packages.value.find((item) => String(item.id) === selectedPackageId.value));
+const balanceSubtitle = computed(() => {
+  if (balanceLoading.value) {
+    return '余额加载中...';
+  }
+  if (balanceError.value) {
+    return '余额暂不可用';
+  }
+  return '当前钻石余额';
+});
 
 onMounted(async () => {
   void configStore.loadConfig();
@@ -65,10 +84,15 @@ onMounted(async () => {
 });
 
 async function loadBalance() {
+  balanceLoading.value = true;
+  balanceError.value = '';
   try {
     balance.value = await fetchBalance();
-  } catch {
+  } catch (error) {
     balance.value = { diamonds: 0 };
+    balanceError.value = error instanceof Error ? error.message : '余额加载失败';
+  } finally {
+    balanceLoading.value = false;
   }
 }
 

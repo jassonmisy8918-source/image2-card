@@ -45,18 +45,27 @@ export function registerUnauthorizedHandler(handler: UnauthorizedHandler): () =>
 }
 
 export function getApiErrorMessage(error: unknown, fallbackMessage = 'Request failed'): string {
-  if (axios.isAxiosError<ApiValidationEnvelope>(error)) {
+  if (axios.isAxiosError<unknown>(error)) {
     if (!error.response) {
       return 'Unable to reach the admin API. Check your network connection and server status.';
     }
 
     const responseData = error.response?.data;
-    const nestedData = responseData?.data;
+    if (typeof responseData === 'string' && responseData.trim()) {
+      return responseData.trim();
+    }
+
+    const envelope = responseData && typeof responseData === 'object' ? (responseData as ApiValidationEnvelope) : undefined;
+    const nestedData = envelope?.data;
     const nestedErrors =
       nestedData && typeof nestedData === 'object' && 'errors' in nestedData
         ? (nestedData as { errors?: ApiValidationEnvelope['errors'] }).errors
         : undefined;
-    const fieldErrors = responseData?.errors ?? nestedErrors;
+    const nestedMessage =
+      nestedData && typeof nestedData === 'object' && 'message' in nestedData
+        ? (nestedData as { message?: unknown }).message
+        : undefined;
+    const fieldErrors = envelope?.errors ?? nestedErrors;
     const firstFieldError = fieldErrors ? Object.values(fieldErrors)[0] : undefined;
 
     if (Array.isArray(firstFieldError) && firstFieldError[0]) {
@@ -67,8 +76,12 @@ export function getApiErrorMessage(error: unknown, fallbackMessage = 'Request fa
       return firstFieldError;
     }
 
-    if (typeof responseData?.message === 'string' && responseData.message) {
-      return responseData.code ? `${responseData.message}（${responseData.code}）` : responseData.message;
+    if (typeof envelope?.message === 'string' && envelope.message) {
+      return envelope.code ? `${envelope.message}（${envelope.code}）` : envelope.message;
+    }
+
+    if (typeof nestedMessage === 'string' && nestedMessage) {
+      return nestedMessage;
     }
 
     if (error.response?.status === 401) {

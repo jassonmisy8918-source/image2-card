@@ -55,10 +55,11 @@
 
 <script setup lang="ts">
 import { computed, ref } from 'vue';
-import { onLoad } from '@dcloudio/uni-app';
+import { onLoad, onShow } from '@dcloudio/uni-app';
 
 import { createGeneration, fetchImageType, uploadImage } from '@/api';
 import { readUploadId } from '@/api/normalize';
+import { REGENERATE_CONTEXT_KEY } from '@/constants/storage';
 import { useConfigStore } from '@/stores';
 import type { ImageType } from '@/types';
 
@@ -95,9 +96,33 @@ onLoad(async (query) => {
     typeof query?.imageTypeId === 'string'
       ? query.imageTypeId
       : '';
+  const queryCount = typeof query?.count === 'string' ? Number(query.count) : 0;
+  if (generateCounts.includes(queryCount)) {
+    generateCount.value = queryCount;
+  }
 
   await loadSelectedType();
 });
+
+onShow(() => {
+  void applyRegenerateContext();
+});
+
+async function applyRegenerateContext() {
+  const context = uni.getStorageSync(REGENERATE_CONTEXT_KEY) as { imageTypeId?: string; generateCount?: number } | '';
+  if (!context || typeof context !== 'object') {
+    return;
+  }
+
+  uni.removeStorageSync(REGENERATE_CONTEXT_KEY);
+  if (context.imageTypeId) {
+    imageTypeId.value = String(context.imageTypeId);
+  }
+  if (context.generateCount && generateCounts.includes(context.generateCount)) {
+    generateCount.value = context.generateCount;
+  }
+  await loadSelectedType();
+}
 
 async function loadSelectedType() {
   if (!imageTypeId.value) {

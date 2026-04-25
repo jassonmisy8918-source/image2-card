@@ -1,4 +1,5 @@
 import { AiCallLogsPage } from '@/pages/operations/AiCallLogsPage';
+import { AdminOperationLogsPage } from '@/pages/operations/AdminOperationLogsPage';
 import { AiProviderConfigPage } from '@/pages/configs/AiProviderConfigPage';
 import { CategoriesPage } from '@/pages/catalog/CategoriesPage';
 import { CosConfigPage } from '@/pages/configs/CosConfigPage';
@@ -153,6 +154,14 @@ export const appRouteTable: AppRouteDefinition[] = [
     requiresAuth: true,
     description: 'Provider call payload and error audit logs.',
     element: <AiCallLogsPage />
+  },
+  {
+    key: 'admin-operation-logs',
+    path: '/operations/admin-operation-logs',
+    label: 'Operation Logs',
+    requiresAuth: true,
+    description: 'Admin operation audit trail.',
+    element: <AdminOperationLogsPage />
   }
 ];
 

@@ -275,3 +275,13 @@ git diff --name-only -- . ':!.omx'
 ```text
 开始服务器整体验证：先跑后端迁移和 PHPUnit，再跑 admin build/typecheck，再跑 miniapp build:mp-weixin，最后做 COS、AI、支付、广告奖励真实链路联调。
 ```
+
+## 2026-04-25 Backend update: payment audit and operations config closure
+
+This backend-only pass did not start Docker, did not run PHPUnit, and did not perform real third-party integration.
+
+- Payment admin actions now write success and failure operation logs for sync, close, refund, refund query, and platform certificate download.
+- `WechatPayService` now preserves refund idempotency with a stable `refund_no`, stores retry/failure metadata under payment order payloads, and retries transient WeChat Pay 429/5xx/connection failures once.
+- Miniapp payment order responses now hide operational payload fields by default; admin order responses opt in to `prepay/query/notify/close/refund` payload aliases.
+- Reward rule configuration now has admin read APIs for `registration`, `invite`, `first_generation`, `first_recharge`, and `ad`, so invite/ad/recharge reward operations are readable as well as writable.
+- AI Provider `extra` responses recursively redact secret/token/password/auth keys; WeChat Pay config responses mask raw PEM content in `private_key_path` and expose `has_private_key` instead.

@@ -81,6 +81,8 @@ Route::prefix('admin')->group(static function (): void {
         Route::get('configs/miniapp', [AdminConfigController::class, 'miniapp']);
         Route::put('configs/miniapp', [AdminConfigController::class, 'updateMiniapp']);
 
+        Route::get('reward-rules', [AdminRewardRuleController::class, 'index']);
+        Route::get('reward-rules/{type}', [AdminRewardRuleController::class, 'show']);
         Route::put('reward-rules/{type}', [AdminRewardRuleController::class, 'update']);
 
         Route::get('orders', [AdminOrderController::class, 'index']);

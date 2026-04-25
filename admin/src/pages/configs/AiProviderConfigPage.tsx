@@ -39,9 +39,6 @@ export function AiProviderConfigPage(): JSX.Element {
           endpoint_path: config.endpoint_path,
           timeout_seconds: config.timeout_seconds,
           retry_times: config.retry_times,
-          max_concurrency: config.max_concurrency ?? undefined,
-          request_image_size: config.request_image_size ?? undefined,
-          request_quality: config.request_quality ?? undefined,
           is_enabled: config.is_enabled,
           extra: stringifyJsonField(config.extra)
         });
@@ -65,9 +62,6 @@ export function AiProviderConfigPage(): JSX.Element {
         endpoint_path: normalizeOptionalString(values.endpoint_path),
         timeout_seconds: Number(values.timeout_seconds ?? 60),
         retry_times: Number(values.retry_times ?? 1),
-        max_concurrency: values.max_concurrency ? Number(values.max_concurrency) : undefined,
-        request_image_size: normalizeOptionalString(values.request_image_size),
-        request_quality: normalizeOptionalString(values.request_quality),
         is_enabled: Boolean(values.is_enabled),
         extra: parseJsonField(values.extra)
       });
@@ -82,9 +76,6 @@ export function AiProviderConfigPage(): JSX.Element {
         endpoint_path: config.endpoint_path,
         timeout_seconds: config.timeout_seconds,
         retry_times: config.retry_times,
-        max_concurrency: config.max_concurrency ?? undefined,
-        request_image_size: config.request_image_size ?? undefined,
-        request_quality: config.request_quality ?? undefined,
         is_enabled: config.is_enabled,
         extra: stringifyJsonField(config.extra)
       });
@@ -115,9 +106,6 @@ export function AiProviderConfigPage(): JSX.Element {
                 </span>
                 <span>
                   模型: {savedConfig.model}
-                </span>
-                <span>
-                  图片规格: {savedConfig.request_image_size ?? '-'} / {savedConfig.request_quality ?? '-'}
                 </span>
                 <span>
                   状态: <Tag color={savedConfig.is_enabled ? 'success' : 'default'}>{savedConfig.is_enabled ? '已启用' : '未启用'}</Tag>
@@ -155,15 +143,6 @@ export function AiProviderConfigPage(): JSX.Element {
           </Form.Item>
           <Form.Item name="retry_times" label="重试次数">
             <InputNumber min={0} max={10} style={{ width: '100%' }} />
-          </Form.Item>
-          <Form.Item name="max_concurrency" label="最大并发">
-            <InputNumber min={1} max={50} style={{ width: '100%' }} placeholder="留空表示以后端默认值为准" />
-          </Form.Item>
-          <Form.Item name="request_image_size" label="默认图片尺寸">
-            <Input placeholder="例如：1024x1024，留空表示以后端默认值为准" />
-          </Form.Item>
-          <Form.Item name="request_quality" label="默认图片质量">
-            <Input placeholder="例如：standard / high，留空表示以后端默认值为准" />
           </Form.Item>
           <Form.Item name="extra" label="扩展 JSON">
             <TextArea rows={4} placeholder='{"quality":"high"}' />

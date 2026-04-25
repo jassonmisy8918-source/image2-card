@@ -8,6 +8,10 @@
     <view v-if="loading" class="card section">
       <text class="meta-text">订单加载中...</text>
     </view>
+    <view v-else-if="errorText" class="section stack">
+      <EmptyState :text="errorText" />
+      <button class="secondary-button" @tap="loadItems">重新加载</button>
+    </view>
     <view v-else-if="items.length" class="stack section">
       <view v-for="item in items" :key="item.id" class="card">
         <view class="row-between">
@@ -40,18 +44,26 @@ import type { OrderRecord } from '@/types';
 const configStore = useConfigStore();
 const items = ref<OrderRecord[]>([]);
 const loading = ref(true);
+const errorText = ref('');
 
-onMounted(async () => {
+onMounted(() => {
   void configStore.loadConfig();
+  void loadItems();
+});
+
+async function loadItems() {
+  loading.value = true;
+  errorText.value = '';
   try {
     const result = await fetchOrders();
     items.value = result.items;
-  } catch {
+  } catch (error) {
     items.value = [];
+    errorText.value = error instanceof Error ? error.message : '订单加载失败';
   } finally {
     loading.value = false;
   }
-});
+}
 
 function statusText(status: string): string {
   const map: Record<string, string> = {

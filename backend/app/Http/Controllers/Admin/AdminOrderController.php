@@ -12,6 +12,7 @@ use App\Services\WechatPayService;
 use App\Support\ApiContract;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
+use Throwable;
 
 class AdminOrderController extends Controller
 {
@@ -42,9 +43,22 @@ class AdminOrderController extends Controller
             'reason' => ['nullable', 'string', 'max:500'],
         ]);
 
-        $order = $pay->refundOrder($paymentOrder, $data['reason'] ?? 'Admin refund.');
+        try {
+            $order = $pay->refundOrder($paymentOrder, $data['reason'] ?? 'Admin refund.');
+        } catch (Throwable $exception) {
+            $this->recordPaymentOperationFailure($log, $request, 'orders.refund', $paymentOrder, $exception, [
+                'reason' => $data['reason'] ?? null,
+            ]);
+
+            throw $exception;
+        }
+
         $log->record($request, 'orders.refund', 'payment_order', (int) $order->id, [
+            'outcome' => 'succeeded',
             'reason' => $data['reason'] ?? null,
+            'status' => $order->status,
+            'refund_no' => $order->refund_no,
+            'refund_status' => $order->refund_status,
         ]);
 
         return $this->success(['order' => $this->formatOrder($order->load('rechargePackage'))]);
@@ -56,8 +70,16 @@ class AdminOrderController extends Controller
         WechatPayService $pay,
         AdminOperationLogService $log,
     ): array {
-        $order = $pay->syncOrderStatus($paymentOrder);
+        try {
+            $order = $pay->syncOrderStatus($paymentOrder);
+        } catch (Throwable $exception) {
+            $this->recordPaymentOperationFailure($log, $request, 'orders.sync_wechat_status', $paymentOrder, $exception);
+
+            throw $exception;
+        }
+
         $log->record($request, 'orders.sync_wechat_status', 'payment_order', (int) $order->id, [
+            'outcome' => 'succeeded',
             'status' => $order->status,
         ]);
 
@@ -74,9 +96,20 @@ class AdminOrderController extends Controller
             'reason' => ['nullable', 'string', 'max:500'],
         ]);
 
-        $order = $pay->closeOrder($paymentOrder, $data['reason'] ?? 'Admin close.');
+        try {
+            $order = $pay->closeOrder($paymentOrder, $data['reason'] ?? 'Admin close.');
+        } catch (Throwable $exception) {
+            $this->recordPaymentOperationFailure($log, $request, 'orders.close_wechat_order', $paymentOrder, $exception, [
+                'reason' => $data['reason'] ?? null,
+            ]);
+
+            throw $exception;
+        }
+
         $log->record($request, 'orders.close_wechat_order', 'payment_order', (int) $order->id, [
+            'outcome' => 'succeeded',
             'reason' => $data['reason'] ?? null,
+            'status' => $order->status,
         ]);
 
         return $this->success(['order' => $this->formatOrder($order->load('rechargePackage'))]);
@@ -88,8 +121,18 @@ class AdminOrderController extends Controller
         WechatPayService $pay,
         AdminOperationLogService $log,
     ): array {
-        $order = $pay->queryRefundOrder($paymentOrder);
+        try {
+            $order = $pay->queryRefundOrder($paymentOrder);
+        } catch (Throwable $exception) {
+            $this->recordPaymentOperationFailure($log, $request, 'orders.query_wechat_refund', $paymentOrder, $exception);
+
+            throw $exception;
+        }
+
         $log->record($request, 'orders.query_wechat_refund', 'payment_order', (int) $order->id, [
+            'outcome' => 'succeeded',
+            'status' => $order->status,
+            'refund_no' => $order->refund_no,
             'refund_status' => $order->refund_status,
         ]);
 
@@ -174,7 +217,7 @@ class AdminOrderController extends Controller
 
     private function formatOrder(PaymentOrder $order): array
     {
-        return ApiContract::paymentOrder($order);
+        return ApiContract::paymentOrder($order, includeOperationalPayloads: true);
     }
 
     private function formatPackage(RechargePackage $package): array
@@ -217,6 +260,24 @@ class AdminOrderController extends Controller
                 }
             });
         }
+    }
+
+    private function recordPaymentOperationFailure(
+        AdminOperationLogService $log,
+        Request $request,
+        string $action,
+        PaymentOrder $paymentOrder,
+        Throwable $exception,
+        array $context = [],
+    ): void {
+        $freshOrder = $paymentOrder->exists ? $paymentOrder->refresh() : $paymentOrder;
+        $log->record($request, $action . '.failed', 'payment_order', (int) $paymentOrder->id, array_merge($context, [
+            'outcome' => 'failed',
+            'error' => $exception->getMessage(),
+            'status' => $freshOrder->status,
+            'refund_no' => $freshOrder->refund_no,
+            'refund_status' => $freshOrder->refund_status,
+        ]));
     }
 }
 

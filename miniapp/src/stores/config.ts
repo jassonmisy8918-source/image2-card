@@ -121,6 +121,26 @@ function booleanValue(value: unknown, fallback: boolean): boolean {
   return typeof value === 'boolean' ? value : fallback;
 }
 
+function camelizeKey(key: string): string {
+  return key.replace(/_([a-z])/g, (_, letter: string) => letter.toUpperCase());
+}
+
+function fieldValue(source: unknown, key: string): unknown {
+  if (!isRecord(source)) {
+    return undefined;
+  }
+
+  return source[key] ?? source[camelizeKey(key)];
+}
+
+function stringField(source: unknown, key: string, fallback: string): string {
+  return stringValue(fieldValue(source, key), fallback);
+}
+
+function booleanField(source: unknown, key: string, fallback: boolean): boolean {
+  return booleanValue(fieldValue(source, key), fallback);
+}
+
 function objectValue<T extends object>(value: unknown): Partial<T> {
   return isRecord(value) ? (value as Partial<T>) : {};
 }
@@ -141,86 +161,86 @@ export function normalizeMiniappConfig(input?: MiniappRuntimeConfigPatch | null)
   const records = objectValue<MiniappRecordsRuntimeConfig>(source.records);
 
   return {
-    app_name: stringValue(source.app_name, defaultMiniappConfig.app_name),
-    security_note: stringValue(source.security_note, defaultMiniappConfig.security_note),
+    app_name: stringField(source, 'app_name', defaultMiniappConfig.app_name),
+    security_note: stringField(source, 'security_note', defaultMiniappConfig.security_note),
     login: {
-      title: stringValue(login.title, defaultMiniappConfig.login.title),
-      subtitle: stringValue(login.subtitle, defaultMiniappConfig.login.subtitle),
-      button_text: stringValue(login.button_text, defaultMiniappConfig.login.button_text)
+      title: stringField(login, 'title', defaultMiniappConfig.login.title),
+      subtitle: stringField(login, 'subtitle', defaultMiniappConfig.login.subtitle),
+      button_text: stringField(login, 'button_text', defaultMiniappConfig.login.button_text)
     },
     home: {
-      title: stringValue(home.title, defaultMiniappConfig.home.title),
-      hero_title: stringValue(home.hero_title, defaultMiniappConfig.home.hero_title),
-      hero_subtitle: stringValue(home.hero_subtitle, defaultMiniappConfig.home.hero_subtitle),
-      hero_cta: stringValue(home.hero_cta, defaultMiniappConfig.home.hero_cta),
-      category_title: stringValue(home.category_title, defaultMiniappConfig.home.category_title),
-      category_all_text: stringValue(home.category_all_text, defaultMiniappConfig.home.category_all_text),
-      hot_title: stringValue(home.hot_title, defaultMiniappConfig.home.hot_title),
-      latest_title: stringValue(home.latest_title, defaultMiniappConfig.home.latest_title)
+      title: stringField(home, 'title', defaultMiniappConfig.home.title),
+      hero_title: stringField(home, 'hero_title', defaultMiniappConfig.home.hero_title),
+      hero_subtitle: stringField(home, 'hero_subtitle', defaultMiniappConfig.home.hero_subtitle),
+      hero_cta: stringField(home, 'hero_cta', defaultMiniappConfig.home.hero_cta),
+      category_title: stringField(home, 'category_title', defaultMiniappConfig.home.category_title),
+      category_all_text: stringField(home, 'category_all_text', defaultMiniappConfig.home.category_all_text),
+      hot_title: stringField(home, 'hot_title', defaultMiniappConfig.home.hot_title),
+      latest_title: stringField(home, 'latest_title', defaultMiniappConfig.home.latest_title)
     },
     create: {
-      title: stringValue(create.title, defaultMiniappConfig.create.title),
-      subtitle: stringValue(create.subtitle, defaultMiniappConfig.create.subtitle),
-      upload_text: stringValue(create.upload_text, defaultMiniappConfig.create.upload_text),
-      template_label: stringValue(create.template_label, defaultMiniappConfig.create.template_label),
-      template_placeholder: stringValue(create.template_placeholder, defaultMiniappConfig.create.template_placeholder),
-      template_hint: stringValue(create.template_hint, defaultMiniappConfig.create.template_hint),
-      template_id_placeholder: stringValue(create.template_id_placeholder, defaultMiniappConfig.create.template_id_placeholder),
-      count_label: stringValue(create.count_label, defaultMiniappConfig.create.count_label),
-      price_prefix: stringValue(create.price_prefix, defaultMiniappConfig.create.price_prefix),
-      submit_text: stringValue(create.submit_text, defaultMiniappConfig.create.submit_text),
-      missing_template_toast: stringValue(create.missing_template_toast, defaultMiniappConfig.create.missing_template_toast),
-      missing_upload_toast: stringValue(create.missing_upload_toast, defaultMiniappConfig.create.missing_upload_toast)
+      title: stringField(create, 'title', defaultMiniappConfig.create.title),
+      subtitle: stringField(create, 'subtitle', defaultMiniappConfig.create.subtitle),
+      upload_text: stringField(create, 'upload_text', defaultMiniappConfig.create.upload_text),
+      template_label: stringField(create, 'template_label', defaultMiniappConfig.create.template_label),
+      template_placeholder: stringField(create, 'template_placeholder', defaultMiniappConfig.create.template_placeholder),
+      template_hint: stringField(create, 'template_hint', defaultMiniappConfig.create.template_hint),
+      template_id_placeholder: stringField(create, 'template_id_placeholder', defaultMiniappConfig.create.template_id_placeholder),
+      count_label: stringField(create, 'count_label', defaultMiniappConfig.create.count_label),
+      price_prefix: stringField(create, 'price_prefix', defaultMiniappConfig.create.price_prefix),
+      submit_text: stringField(create, 'submit_text', defaultMiniappConfig.create.submit_text),
+      missing_template_toast: stringField(create, 'missing_template_toast', defaultMiniappConfig.create.missing_template_toast),
+      missing_upload_toast: stringField(create, 'missing_upload_toast', defaultMiniappConfig.create.missing_upload_toast)
     },
     status: {
-      title: stringValue(status.title, defaultMiniappConfig.status.title),
-      loading_text: stringValue(status.loading_text, defaultMiniappConfig.status.loading_text),
-      task_id_label: stringValue(status.task_id_label, defaultMiniappConfig.status.task_id_label),
-      refresh_text: stringValue(status.refresh_text, defaultMiniappConfig.status.refresh_text)
+      title: stringField(status, 'title', defaultMiniappConfig.status.title),
+      loading_text: stringField(status, 'loading_text', defaultMiniappConfig.status.loading_text),
+      task_id_label: stringField(status, 'task_id_label', defaultMiniappConfig.status.task_id_label),
+      refresh_text: stringField(status, 'refresh_text', defaultMiniappConfig.status.refresh_text)
     },
     tabs: {
-      home: stringValue(tabs.home, defaultMiniappConfig.tabs.home),
-      category: stringValue(tabs.category, defaultMiniappConfig.tabs.category),
-      create: stringValue(tabs.create, defaultMiniappConfig.tabs.create),
-      tasks: stringValue(tabs.tasks, defaultMiniappConfig.tabs.tasks),
-      profile: stringValue(tabs.profile, defaultMiniappConfig.tabs.profile)
+      home: stringField(tabs, 'home', defaultMiniappConfig.tabs.home),
+      category: stringField(tabs, 'category', defaultMiniappConfig.tabs.category),
+      create: stringField(tabs, 'create', defaultMiniappConfig.tabs.create),
+      tasks: stringField(tabs, 'tasks', defaultMiniappConfig.tabs.tasks),
+      profile: stringField(tabs, 'profile', defaultMiniappConfig.tabs.profile)
     },
     units: {
-      diamond: stringValue(units.diamond, defaultMiniappConfig.units.diamond)
+      diamond: stringField(units, 'diamond', defaultMiniappConfig.units.diamond)
     },
     features: {
-      show_center_create_tab: booleanValue(features.show_center_create_tab, defaultMiniappConfig.features.show_center_create_tab)
+      show_center_create_tab: booleanField(features, 'show_center_create_tab', defaultMiniappConfig.features.show_center_create_tab)
     },
     recharge: {
-      title: stringValue(recharge.title, defaultMiniappConfig.recharge.title),
-      subtitle: stringValue(recharge.subtitle, defaultMiniappConfig.recharge.subtitle),
-      pay_button_text: stringValue(recharge.pay_button_text, defaultMiniappConfig.recharge.pay_button_text),
-      payment_method_text: stringValue(recharge.payment_method_text, defaultMiniappConfig.recharge.payment_method_text)
+      title: stringField(recharge, 'title', defaultMiniappConfig.recharge.title),
+      subtitle: stringField(recharge, 'subtitle', defaultMiniappConfig.recharge.subtitle),
+      pay_button_text: stringField(recharge, 'pay_button_text', defaultMiniappConfig.recharge.pay_button_text),
+      payment_method_text: stringField(recharge, 'payment_method_text', defaultMiniappConfig.recharge.payment_method_text)
     },
     reward: {
-      ad_title: stringValue(reward.ad_title, defaultMiniappConfig.reward.ad_title),
-      ad_subtitle: stringValue(reward.ad_subtitle, defaultMiniappConfig.reward.ad_subtitle),
-      watch_button_text: stringValue(reward.watch_button_text, defaultMiniappConfig.reward.watch_button_text),
-      claim_success_text: stringValue(reward.claim_success_text, defaultMiniappConfig.reward.claim_success_text)
+      ad_title: stringField(reward, 'ad_title', defaultMiniappConfig.reward.ad_title),
+      ad_subtitle: stringField(reward, 'ad_subtitle', defaultMiniappConfig.reward.ad_subtitle),
+      watch_button_text: stringField(reward, 'watch_button_text', defaultMiniappConfig.reward.watch_button_text),
+      claim_success_text: stringField(reward, 'claim_success_text', defaultMiniappConfig.reward.claim_success_text)
     },
     invite: {
-      title: stringValue(invite.title, defaultMiniappConfig.invite.title),
-      subtitle: stringValue(invite.subtitle, defaultMiniappConfig.invite.subtitle),
-      copy_button_text: stringValue(invite.copy_button_text, defaultMiniappConfig.invite.copy_button_text),
-      rules_title: stringValue(invite.rules_title, defaultMiniappConfig.invite.rules_title)
+      title: stringField(invite, 'title', defaultMiniappConfig.invite.title),
+      subtitle: stringField(invite, 'subtitle', defaultMiniappConfig.invite.subtitle),
+      copy_button_text: stringField(invite, 'copy_button_text', defaultMiniappConfig.invite.copy_button_text),
+      rules_title: stringField(invite, 'rules_title', defaultMiniappConfig.invite.rules_title)
     },
     result: {
-      title: stringValue(result.title, defaultMiniappConfig.result.title),
-      save_button_text: stringValue(result.save_button_text, defaultMiniappConfig.result.save_button_text),
-      share_button_text: stringValue(result.share_button_text, defaultMiniappConfig.result.share_button_text),
-      regenerate_button_text: stringValue(result.regenerate_button_text, defaultMiniappConfig.result.regenerate_button_text)
+      title: stringField(result, 'title', defaultMiniappConfig.result.title),
+      save_button_text: stringField(result, 'save_button_text', defaultMiniappConfig.result.save_button_text),
+      share_button_text: stringField(result, 'share_button_text', defaultMiniappConfig.result.share_button_text),
+      regenerate_button_text: stringField(result, 'regenerate_button_text', defaultMiniappConfig.result.regenerate_button_text)
     },
     records: {
-      orders_title: stringValue(records.orders_title, defaultMiniappConfig.records.orders_title),
-      wallet_title: stringValue(records.wallet_title, defaultMiniappConfig.records.wallet_title),
-      recharge_title: stringValue(records.recharge_title, defaultMiniappConfig.records.recharge_title),
-      reward_title: stringValue(records.reward_title, defaultMiniappConfig.records.reward_title),
-      empty_text: stringValue(records.empty_text, defaultMiniappConfig.records.empty_text)
+      orders_title: stringField(records, 'orders_title', defaultMiniappConfig.records.orders_title),
+      wallet_title: stringField(records, 'wallet_title', defaultMiniappConfig.records.wallet_title),
+      recharge_title: stringField(records, 'recharge_title', defaultMiniappConfig.records.recharge_title),
+      reward_title: stringField(records, 'reward_title', defaultMiniappConfig.records.reward_title),
+      empty_text: stringField(records, 'empty_text', defaultMiniappConfig.records.empty_text)
     }
   };
 }

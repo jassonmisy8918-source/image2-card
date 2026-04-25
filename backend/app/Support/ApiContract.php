@@ -26,11 +26,29 @@ final class ApiContract
         ]);
     }
 
-    public static function paymentOrder(PaymentOrder $order): array
+    public static function paymentOrder(PaymentOrder $order, bool $includeOperationalPayloads = false): array
     {
         $data = $order->toArray();
+        if (! $includeOperationalPayloads) {
+            unset(
+                $data['prepay_payload'],
+                $data['notify_payload'],
+                $data['query_payload'],
+                $data['close_payload'],
+                $data['refund_payload'],
+            );
+        }
+
         $package = $order->relationLoaded('rechargePackage') ? $order->rechargePackage : null;
         $packageData = $package instanceof RechargePackage ? self::rechargePackage($package) : null;
+
+        $payloadAliases = $includeOperationalPayloads ? [
+            'prepayPayload' => $order->prepay_payload,
+            'notifyPayload' => $order->notify_payload,
+            'queryPayload' => $order->query_payload,
+            'closePayload' => $order->close_payload,
+            'refundPayload' => $order->refund_payload,
+        ] : [];
 
         return array_merge($data, [
             'package' => $packageData,
@@ -43,22 +61,28 @@ final class ApiContract
             'refund_status' => $order->refund_status,
             'refund_reason' => $order->refund_reason,
             'refund_requested_at' => $order->refund_requested_at?->toIso8601String(),
+            'paid_at' => $order->paid_at?->toIso8601String(),
+            'closed_at' => $order->closed_at?->toIso8601String(),
             'refunded_at' => $order->refunded_at?->toIso8601String(),
             'created_at' => $order->created_at?->toIso8601String(),
             'updated_at' => $order->updated_at?->toIso8601String(),
             'orderNo' => $order->order_no,
             'packageId' => $order->recharge_package_id,
             'packageName' => $package?->name,
+            'paymentChannel' => 'wechat',
+            'transactionId' => $order->wechat_transaction_id,
             'amountCents' => (int) $order->amount_cents,
             'refundNo' => $order->refund_no,
             'wechatRefundId' => $order->wechat_refund_id,
             'refundStatus' => $order->refund_status,
             'refundReason' => $order->refund_reason,
             'refundRequestedAt' => $order->refund_requested_at?->toIso8601String(),
+            'paidAt' => $order->paid_at?->toIso8601String(),
+            'closedAt' => $order->closed_at?->toIso8601String(),
             'refundedAt' => $order->refunded_at?->toIso8601String(),
             'createdAt' => $order->created_at?->toIso8601String(),
             'updatedAt' => $order->updated_at?->toIso8601String(),
-        ]);
+        ], $payloadAliases);
     }
 
     public static function generationTask(GenerationTask $task): array

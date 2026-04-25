@@ -416,7 +416,12 @@ class ConfigService
 
     private function maskAiProvider(AiProviderConfig $config): array
     {
-        return array_merge($config->makeHidden(['api_key_encrypted'])->toArray(), [
+        $data = $config->makeHidden(['api_key_encrypted'])->toArray();
+        if (is_array($data['extra'] ?? null)) {
+            $data['extra'] = $this->redactSensitiveArray($data['extra']);
+        }
+
+        return array_merge($data, [
             'has_api_key' => ! empty($config->api_key_encrypted),
         ]);
     }
@@ -430,8 +435,43 @@ class ConfigService
 
     private function maskWechatPay(WechatPayConfig $config): array
     {
-        return array_merge($config->makeHidden(['api_v3_key_encrypted'])->toArray(), [
+        $data = $config->makeHidden(['api_v3_key_encrypted'])->toArray();
+        $privateKeyPath = (string) ($data['private_key_path'] ?? '');
+        if (str_contains($privateKeyPath, '-----BEGIN ')) {
+            $data['private_key_path'] = '[configured_pem]';
+        }
+
+        return array_merge($data, [
             'has_api_v3_key' => ! empty($config->api_v3_key_encrypted),
+            'has_private_key' => $privateKeyPath !== '',
         ]);
+    }
+
+    private function redactSensitiveArray(array $payload): array
+    {
+        $redacted = [];
+        foreach ($payload as $key => $value) {
+            if (is_string($key) && $this->isSensitiveOutputKey($key)) {
+                $redacted[$key] = '[redacted]';
+
+                continue;
+            }
+
+            $redacted[$key] = is_array($value) ? $this->redactSensitiveArray($value) : $value;
+        }
+
+        return $redacted;
+    }
+
+    private function isSensitiveOutputKey(string $key): bool
+    {
+        $normalized = str_replace(['-', '.'], '_', strtolower($key));
+        foreach (['api_key', 'apikey', 'api_v3_key', 'authorization', 'password', 'private_key', 'secret', 'token'] as $fragment) {
+            if (str_contains($normalized, $fragment)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 }

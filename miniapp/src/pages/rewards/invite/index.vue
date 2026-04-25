@@ -6,23 +6,39 @@
     </view>
 
     <view class="card stack">
-      <text class="meta-text">我的邀请码</text>
-      <text class="invite-code">{{ inviteCode }}</text>
-      <button class="primary-button" @tap="copyInviteCode">{{ configStore.config.invite.copy_button_text }}</button>
+      <template v-if="infoLoading">
+        <text class="meta-text">邀请资料加载中...</text>
+      </template>
+      <view v-else-if="infoError" class="stack">
+        <EmptyState :text="infoError" />
+        <button class="secondary-button" @tap="loadInviteInfo">重新加载邀请资料</button>
+      </view>
+      <template v-else>
+        <text class="meta-text">我的邀请码</text>
+        <text class="invite-code">{{ inviteCode }}</text>
+        <button class="primary-button" :disabled="!hasInviteCode" @tap="copyInviteCode">
+          {{ configStore.config.invite.copy_button_text }}
+        </button>
+      </template>
     </view>
 
-    <view class="card stack">
+    <view v-if="!infoLoading && !infoError" class="card stack">
       <view class="row-between">
         <text class="title-sm">{{ configStore.config.invite.rules_title }}</text>
         <text class="status-pill status-pill--success">已邀请 {{ inviteCount }} 人</text>
       </view>
       <text v-for="rule in inviteRules" :key="rule" class="meta-text">{{ rule }}</text>
+      <text v-if="!inviteRules.length" class="meta-text">后端暂未返回邀请奖励规则。</text>
     </view>
 
     <view class="section stack">
       <text class="section-title">邀请奖励记录</text>
       <view v-if="loading" class="card">
         <text class="meta-text">邀请记录加载中...</text>
+      </view>
+      <view v-else-if="recordsError" class="stack">
+        <EmptyState :text="recordsError" />
+        <button class="secondary-button" @tap="loadRecords">重新加载记录</button>
       </view>
       <template v-else>
         <view v-for="item in items" :key="item.id" class="card">
@@ -33,7 +49,7 @@
           <text class="meta-text">{{ item.createdAt ?? '-' }}</text>
         </view>
       </template>
-      <EmptyState v-if="!loading && !items.length" :text="configStore.config.records.empty_text" />
+      <EmptyState v-if="!loading && !recordsError && !items.length" :text="configStore.config.records.empty_text" />
     </view>
   </view>
 </template>
@@ -49,21 +65,20 @@ import type { InviteInfo, RewardRecord } from '@/types';
 const configStore = useConfigStore();
 const inviteInfo = ref<InviteInfo>({});
 const items = ref<RewardRecord[]>([]);
+const infoLoading = ref(true);
+const infoError = ref('');
 const loading = ref(true);
+const recordsError = ref('');
 
 const inviteCode = computed(() => inviteInfo.value.inviteCode || '-');
+const hasInviteCode = computed(() => Boolean(inviteInfo.value.inviteCode));
 const inviteCount = computed(() => inviteInfo.value.inviteCount ?? 0);
 const inviteRules = computed(() => {
   if (inviteInfo.value.rules?.length) {
     return inviteInfo.value.rules;
   }
 
-  const reward = inviteInfo.value.rewardDiamonds ?? 0;
-  return [
-    `好友使用你的邀请码注册后，你可获得 ${reward || '对应'} ${configStore.diamondUnit} 奖励。`,
-    '奖励由后端规则控制，同一好友只会发放一次。',
-    '邀请数据以服务端结算结果为准。'
-  ];
+  return [];
 });
 
 onMounted(async () => {
@@ -72,20 +87,27 @@ onMounted(async () => {
 });
 
 async function loadInviteInfo() {
+  infoLoading.value = true;
+  infoError.value = '';
   try {
     inviteInfo.value = await fetchInviteInfo();
-  } catch {
+  } catch (error) {
     inviteInfo.value = {};
+    infoError.value = error instanceof Error ? error.message : '邀请资料加载失败';
+  } finally {
+    infoLoading.value = false;
   }
 }
 
 async function loadRecords() {
   loading.value = true;
+  recordsError.value = '';
   try {
     const result = await fetchInviteRewardRecords();
     items.value = result.items;
-  } catch {
+  } catch (error) {
     items.value = [];
+    recordsError.value = error instanceof Error ? error.message : '邀请奖励记录加载失败';
   } finally {
     loading.value = false;
   }

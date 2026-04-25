@@ -3,17 +3,18 @@ import { useEffect, useState } from 'react';
 import { Button, Descriptions, Drawer, Form, Input, Modal, Select, Space, Table, message } from 'antd';
 
 import { getApiErrorMessage } from '@/api/http';
-import { closeOrder, fetchOrders, queryOrderRefund, refundOrder, syncOrder } from '@/api/operations';
+import { closeOrder, fetchOrder, fetchOrders, queryOrderRefund, refundOrder, syncOrder } from '@/api/operations';
 import { PageCard } from '@/components/PageCard';
 import type { PaginatedData } from '@/types/api';
 import type { AdminListQuery, AdminOrder } from '@/types/operations';
 
-import { createEmptyPage, formatCents, formatDate, statusTag } from './tableHelpers';
+import { createEmptyPage, formatCents, formatDate, renderJsonPreview, statusTag } from './tableHelpers';
 
 export function OrdersPage(): JSX.Element {
   const [form] = Form.useForm<AdminListQuery>();
   const [page, setPage] = useState<PaginatedData<AdminOrder>>(createEmptyPage());
   const [loading, setLoading] = useState(false);
+  const [detailLoading, setDetailLoading] = useState(false);
   const [selected, setSelected] = useState<AdminOrder | null>(null);
 
   const load = async (nextPage = 1): Promise<void> => {
@@ -31,6 +32,19 @@ export function OrdersPage(): JSX.Element {
     void load();
   }, []);
 
+  const openOrderDetail = async (record: AdminOrder): Promise<void> => {
+    setSelected(record);
+    setDetailLoading(true);
+
+    try {
+      setSelected(await fetchOrder(record.id));
+    } catch (error) {
+      message.error(getApiErrorMessage(error, '加载订单详情失败'));
+    } finally {
+      setDetailLoading(false);
+    }
+  };
+
   const confirmRefund = (record: AdminOrder): void => {
     Modal.confirm({
       title: `确认退款订单 ${record.order_no ?? record.id}？`,
@@ -39,7 +53,8 @@ export function OrdersPage(): JSX.Element {
       cancelText: '取消',
       onOk: async () => {
         try {
-          await refundOrder(record.id, 'admin_refund');
+          const order = await refundOrder(record.id, 'admin_refund');
+          setSelected((current) => (current?.id === record.id ? order : current));
           message.success('退款操作已提交');
           await load(page.current_page);
         } catch (error) {
@@ -57,7 +72,8 @@ export function OrdersPage(): JSX.Element {
       cancelText: '取消',
       onOk: async () => {
         try {
-          await closeOrder(record.id, 'admin_close');
+          const order = await closeOrder(record.id, 'admin_close');
+          setSelected((current) => (current?.id === record.id ? order : current));
           message.success('关单成功');
           await load(page.current_page);
         } catch (error) {
@@ -150,7 +166,7 @@ export function OrdersPage(): JSX.Element {
               title: '操作',
               render: (_, record) => (
                 <Space>
-                  <Button size="small" onClick={() => setSelected(record)}>
+                  <Button size="small" onClick={() => void openOrderDetail(record)}>
                     详情
                   </Button>
                   <Button size="small" onClick={() => void runOrderAction(record, syncOrder, '微信订单状态已同步', '同步微信订单失败')}>
@@ -175,7 +191,25 @@ export function OrdersPage(): JSX.Element {
           ]}
         />
 
-        <Drawer title="订单详情" open={Boolean(selected)} width={520} onClose={() => setSelected(null)}>
+        <Drawer
+          title="订单详情"
+          open={Boolean(selected)}
+          width={720}
+          onClose={() => setSelected(null)}
+          extra={selected ? (
+            <Space>
+              <Button loading={detailLoading} onClick={() => void openOrderDetail(selected)}>
+                刷新详情
+              </Button>
+              <Button onClick={() => void runOrderAction(selected, syncOrder, '微信订单状态已同步', '同步微信订单失败')}>
+                查单
+              </Button>
+              <Button disabled={!selected.refund_no && selected.status !== 'refund_pending'} onClick={() => void runOrderAction(selected, queryOrderRefund, '微信退款状态已同步', '查询退款失败')}>
+                查退款
+              </Button>
+            </Space>
+          ) : null}
+        >
           {selected ? (
             <Descriptions column={1} bordered size="small">
               <Descriptions.Item label="订单号">{selected.order_no ?? selected.id}</Descriptions.Item>
@@ -199,6 +233,11 @@ export function OrdersPage(): JSX.Element {
               <Descriptions.Item label="退款发起时间">{formatDate(selected.refund_requested_at)}</Descriptions.Item>
               <Descriptions.Item label="退款完成时间">{formatDate(selected.refunded_at)}</Descriptions.Item>
               <Descriptions.Item label="创建时间">{formatDate(selected.created_at)}</Descriptions.Item>
+              <Descriptions.Item label="预支付 Payload">{renderJsonPreview(selected.prepay_payload)}</Descriptions.Item>
+              <Descriptions.Item label="查单 Payload">{renderJsonPreview(selected.query_payload)}</Descriptions.Item>
+              <Descriptions.Item label="关单 Payload">{renderJsonPreview(selected.close_payload)}</Descriptions.Item>
+              <Descriptions.Item label="退款 Payload">{renderJsonPreview(selected.refund_payload)}</Descriptions.Item>
+              <Descriptions.Item label="支付回调 Payload">{renderJsonPreview(selected.notify_payload)}</Descriptions.Item>
             </Descriptions>
           ) : null}
         </Drawer>

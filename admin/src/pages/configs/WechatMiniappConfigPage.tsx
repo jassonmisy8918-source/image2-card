@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 
-import { Alert, Button, Form, Input, InputNumber, Space, Switch, Tag, message } from 'antd';
+import { Alert, Button, Form, Input, Space, Switch, Tag, message } from 'antd';
 
 import { fetchWechatMiniappConfig, saveWechatMiniappConfig } from '@/api/config';
 import { getApiErrorMessage } from '@/api/http';
@@ -25,8 +25,7 @@ export function WechatMiniappConfigPage(): JSX.Element {
             app_id: config.app_id,
             app_secret: undefined,
             is_enabled: config.is_enabled,
-            allow_mock_login: config.allow_mock_login,
-            session_ttl_days: config.session_ttl_days ?? undefined
+            allow_mock_login: config.allow_mock_login
           });
         }
       } catch (loadError) {
@@ -44,8 +43,7 @@ export function WechatMiniappConfigPage(): JSX.Element {
         app_id: values.app_id,
         app_secret: normalizeOptionalString(values.app_secret),
         is_enabled: Boolean(values.is_enabled),
-        allow_mock_login: Boolean(values.allow_mock_login),
-        session_ttl_days: values.session_ttl_days ? Number(values.session_ttl_days) : undefined
+        allow_mock_login: Boolean(values.allow_mock_login)
       });
 
       setSavedConfig(config);
@@ -53,8 +51,7 @@ export function WechatMiniappConfigPage(): JSX.Element {
         app_id: config.app_id,
         app_secret: undefined,
         is_enabled: config.is_enabled,
-        allow_mock_login: config.allow_mock_login,
-        session_ttl_days: config.session_ttl_days ?? undefined
+        allow_mock_login: config.allow_mock_login
       });
       message.success('微信小程序配置已保存');
     } catch (saveError) {
@@ -93,7 +90,6 @@ export function WechatMiniappConfigPage(): JSX.Element {
                 <Tag color={savedConfig.allow_mock_login ? 'warning' : 'default'}>
                   {savedConfig.allow_mock_login ? '允许模拟登录' : '不允许模拟登录'}
                 </Tag>
-                <span>会话有效期: {savedConfig.session_ttl_days ?? '-'} 天</span>
               </Space>
             )}
           />
@@ -111,9 +107,6 @@ export function WechatMiniappConfigPage(): JSX.Element {
           </Form.Item>
           <Form.Item name="allow_mock_login" label="允许模拟登录" valuePropName="checked">
             <Switch />
-          </Form.Item>
-          <Form.Item name="session_ttl_days" label="登录会话有效期（天）">
-            <InputNumber min={1} max={365} style={{ width: '100%' }} placeholder="留空表示以后端默认值为准" />
           </Form.Item>
           <Button type="primary" htmlType="submit" loading={saving}>
             保存配置

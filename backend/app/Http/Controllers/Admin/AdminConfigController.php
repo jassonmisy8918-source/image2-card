@@ -9,6 +9,7 @@ use App\Services\AdminOperationLogService;
 use App\Services\ConfigService;
 use App\Services\WechatPayService;
 use Illuminate\Http\Request;
+use Throwable;
 
 class AdminConfigController extends Controller
 {
@@ -109,8 +110,20 @@ class AdminConfigController extends Controller
         WechatPayService $pay,
         AdminOperationLogService $log,
     ): array {
-        $result = $pay->downloadPlatformCertificate();
-        $log->record($request, 'configs.wechat_pay.download_certificate', 'system_config', null, $result);
+        try {
+            $result = $pay->downloadPlatformCertificate();
+        } catch (Throwable $exception) {
+            $log->record($request, 'configs.wechat_pay.download_certificate.failed', 'system_config', null, [
+                'outcome' => 'failed',
+                'error' => $exception->getMessage(),
+            ]);
+
+            throw $exception;
+        }
+
+        $log->record($request, 'configs.wechat_pay.download_certificate', 'system_config', null, array_merge($result, [
+            'outcome' => 'succeeded',
+        ]));
 
         return $this->success($result);
     }

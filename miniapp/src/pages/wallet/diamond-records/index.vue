@@ -14,6 +14,10 @@
     <view v-if="loading" class="card section">
       <text class="meta-text">流水加载中...</text>
     </view>
+    <view v-else-if="errorText" class="section stack">
+      <EmptyState :text="errorText" />
+      <button class="secondary-button" @tap="loadItems">重新加载</button>
+    </view>
     <view v-else-if="filteredItems.length" class="stack section">
       <view v-for="item in filteredItems" :key="item.id" class="card">
         <view class="row-between">
@@ -43,6 +47,7 @@ import type { DiamondLedgerItem } from '@/types';
 const configStore = useConfigStore();
 const items = ref<DiamondLedgerItem[]>([]);
 const loading = ref(true);
+const errorText = ref('');
 const activeTab = ref('all');
 const tabs = [
   { label: '全部', value: 'all' },
@@ -59,17 +64,24 @@ const filteredItems = computed(() => {
   return items.value;
 });
 
-onMounted(async () => {
+onMounted(() => {
   void configStore.loadConfig();
+  void loadItems();
+});
+
+async function loadItems() {
+  loading.value = true;
+  errorText.value = '';
   try {
     const result = await fetchDiamondLedgers();
     items.value = result.items;
-  } catch {
+  } catch (error) {
     items.value = [];
+    errorText.value = error instanceof Error ? error.message : '钻石流水加载失败';
   } finally {
     loading.value = false;
   }
-});
+}
 
 function amountValue(item: DiamondLedgerItem): number {
   return Number(item.change ?? item.amount ?? 0);

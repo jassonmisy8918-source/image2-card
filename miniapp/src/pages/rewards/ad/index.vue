@@ -8,20 +8,26 @@
     <view class="card video-card">
       <view class="video-icon">▶</view>
       <text class="title-sm">激励视频</text>
-      <text v-if="profileError" class="error-text">{{ profileError }}</text>
+      <text v-if="profileLoading" class="meta-text">广告奖励资料加载中...</text>
+      <text v-else-if="profileError" class="error-text">{{ profileError }}</text>
       <text v-else class="meta-text">
         今日已领取 {{ todayClaimed }}/{{ dailyLimit || '不限' }} 次，每次奖励 {{ rewardDiamonds }} {{ configStore.diamondUnit }}
       </text>
-      <button class="primary-button" :disabled="watching || !canWatch" @tap="watchAd">
+      <button class="primary-button" :disabled="watching || profileLoading || !canWatch" @tap="watchAd">
         {{ watching ? '播放中...' : configStore.config.reward.watch_button_text }}
       </button>
-      <text v-if="!canWatch" class="meta-text">{{ disabledText }}</text>
+      <text v-if="!profileLoading && !canWatch" class="meta-text">{{ disabledText }}</text>
+      <button v-if="profileError" class="secondary-button compact-button" @tap="loadProfile">重新加载配置</button>
     </view>
 
     <view class="section stack">
       <text class="section-title">{{ configStore.config.records.reward_title }}</text>
       <view v-if="recordsLoading" class="card">
         <text class="meta-text">奖励记录加载中...</text>
+      </view>
+      <view v-else-if="recordsError" class="stack">
+        <EmptyState :text="recordsError" />
+        <button class="secondary-button" @tap="loadRecords">重新加载记录</button>
       </view>
       <template v-else>
         <view v-for="item in items" :key="item.id" class="card">
@@ -32,7 +38,7 @@
           <text class="meta-text">{{ item.createdAt ?? '-' }}</text>
         </view>
       </template>
-      <EmptyState v-if="!recordsLoading && !items.length" :text="configStore.config.records.empty_text" />
+      <EmptyState v-if="!recordsLoading && !recordsError && !items.length" :text="configStore.config.records.empty_text" />
     </view>
   </view>
 </template>
@@ -57,19 +63,27 @@ interface RewardedVideoAd {
 const configStore = useConfigStore();
 const profile = ref<AdRewardProfile | null>(null);
 const profileError = ref('');
+const profileLoading = ref(true);
 const items = ref<RewardRecord[]>([]);
 const watching = ref(false);
 const recordsLoading = ref(true);
+const recordsError = ref('');
 
 const adUnitId = computed(() => profile.value?.adUnitId ?? '');
 const rewardDiamonds = computed(() => Number(profile.value?.rewardDiamonds ?? 0));
 const dailyLimit = computed(() => Number(profile.value?.dailyLimit ?? 0));
 const todayClaimed = computed(() => Number(profile.value?.todayClaimed ?? 0));
 const canWatch = computed(() => {
+  if (!profile.value) {
+    return false;
+  }
   const enabled = profile.value?.isEnabled ?? true;
   return Boolean(enabled && adUnitId.value && (dailyLimit.value === 0 || todayClaimed.value < dailyLimit.value));
 });
 const disabledText = computed(() => {
+  if (!profile.value && !profileError.value) {
+    return '广告奖励资料加载中';
+  }
   if (profileError.value) {
     return '请稍后重新进入页面';
   }
@@ -88,22 +102,27 @@ onMounted(async () => {
 });
 
 async function loadProfile() {
+  profileLoading.value = true;
   profileError.value = '';
   try {
     profile.value = await fetchAdRewardProfile();
-  } catch {
+  } catch (error) {
     profile.value = null;
-    profileError.value = '广告奖励配置加载失败';
+    profileError.value = error instanceof Error ? error.message : '广告奖励配置加载失败';
+  } finally {
+    profileLoading.value = false;
   }
 }
 
 async function loadRecords() {
   recordsLoading.value = true;
+  recordsError.value = '';
   try {
     const result = await fetchAdRewardRecords();
     items.value = result.items;
-  } catch {
+  } catch (error) {
     items.value = [];
+    recordsError.value = error instanceof Error ? error.message : '奖励记录加载失败';
   } finally {
     recordsLoading.value = false;
   }

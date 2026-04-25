@@ -32,8 +32,6 @@ export function CosConfigPage(): JSX.Element {
           region: config.region,
           cdn_domain: config.cdn_domain ?? undefined,
           upload_dir: config.upload_dir,
-          result_dir: config.result_dir ?? undefined,
-          signed_url_ttl_seconds: config.signed_url_ttl_seconds ?? undefined,
           is_enabled: config.is_enabled
         });
       } catch (error) {
@@ -55,8 +53,6 @@ export function CosConfigPage(): JSX.Element {
         region: values.region,
         cdn_domain: normalizeOptionalString(values.cdn_domain),
         upload_dir: normalizeOptionalString(values.upload_dir),
-        result_dir: normalizeOptionalString(values.result_dir),
-        signed_url_ttl_seconds: values.signed_url_ttl_seconds ? Number(values.signed_url_ttl_seconds) : undefined,
         is_enabled: Boolean(values.is_enabled)
       });
 
@@ -69,8 +65,6 @@ export function CosConfigPage(): JSX.Element {
         region: config.region,
         cdn_domain: config.cdn_domain ?? undefined,
         upload_dir: config.upload_dir,
-        result_dir: config.result_dir ?? undefined,
-        signed_url_ttl_seconds: config.signed_url_ttl_seconds ?? undefined,
         is_enabled: config.is_enabled
       });
       message.success('COS 配置已保存');
@@ -102,7 +96,7 @@ export function CosConfigPage(): JSX.Element {
                   Region: {savedConfig.region}
                 </span>
                 <span>
-                  上传/结果目录: {savedConfig.upload_dir} / {savedConfig.result_dir ?? '-'}
+                  上传目录: {savedConfig.upload_dir}
                 </span>
                 <span>
                   状态: <Tag color={savedConfig.is_enabled ? 'success' : 'default'}>{savedConfig.is_enabled ? '已启用' : '未启用'}</Tag>
@@ -131,12 +125,6 @@ export function CosConfigPage(): JSX.Element {
             <Input />
           </Form.Item>
           <Form.Item name="upload_dir" label="上传目录">
-            <Input />
-          </Form.Item>
-          <Form.Item name="result_dir" label="结果图目录">
-            <Input placeholder="例如：results，留空表示以后端默认值为准" />
-          </Form.Item>
-          <Form.Item name="signed_url_ttl_seconds" label="签名 URL 有效期（秒）">
             <Input />
           </Form.Item>
           <Form.Item name="is_enabled" label="启用" valuePropName="checked">
