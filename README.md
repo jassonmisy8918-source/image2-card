@@ -47,5 +47,10 @@ cd miniapp && npm install && npm run dev:mp-weixin
 
 ## API Groups
 
-- Mini program: `/api/wechat/*`, `/api/categories/*`, `/api/image-types/*`, `/api/uploads`, `/api/generations`, `/api/me/*`, `/api/recharge/*`, `/api/ad-rewards/*`, `/api/invite/*`
-- Admin: `/admin/login`, `/admin/me`, `/admin/logout`, `/admin/categories`, `/admin/image-types`, `/admin/configs/*`, `/admin/reward-rules/*`, `/admin/orders`, `/admin/generation-tasks`, `/admin/reward-records`, `/admin/ai-call-logs`, `/admin/diamond-ledgers`, `/admin/users`
+- Runtime health: `/` returns a non-secret backend summary; `/up` is the framework health probe.
+- Mini program public APIs: `POST /api/wechat/login`, `GET /api/miniapp/config`, `GET /api/categories/tree`, `GET /api/image-types`, `GET /api/image-types/{imageType}`.
+- Mini program authenticated APIs: `/api/uploads`, `/api/generations`, `/api/me/*`, `/api/recharge/*`, `/api/ad-rewards/*`, `/api/invite/info`.
+- WeChat Pay callbacks: `POST /api/wechat-pay/notify`, `POST /api/wechat-pay/refund-notify`.
+- Admin auth and catalog: `/admin/login`, `/admin/me`, `/admin/logout`, `/admin/categories`, `/admin/image-types`.
+- Admin configuration: `/admin/configs/ai-provider`, `/admin/configs/cos`, `/admin/configs/wechat-miniapp`, `/admin/configs/wechat-pay`, `/admin/configs/wechat-ad`, `/admin/configs/miniapp`, `/admin/reward-rules/{type}`.
+- Admin operations: `/admin/orders`, `/admin/recharge-packages`, `/admin/generation-tasks`, `/admin/reward-records`, `/admin/ai-call-logs`, `/admin/admin-operation-logs`, `/admin/diamond-ledgers`, `/admin/users`, including detail/export/action routes where registered by `backend/routes/api.php`.

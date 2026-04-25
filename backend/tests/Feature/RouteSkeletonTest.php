@@ -9,6 +9,19 @@ use Tests\TestCase;
 
 class RouteSkeletonTest extends TestCase
 {
+    public function test_root_route_returns_runtime_health_summary(): void
+    {
+        $this->getJson('/')
+            ->assertOk()
+            ->assertJsonPath('service', 'images2-pro-backend')
+            ->assertJsonPath('status', 'ok')
+            ->assertJsonPath('environment', 'testing')
+            ->assertJsonPath('health_url', '/up')
+            ->assertJsonPath('api_groups.miniapp', '/api')
+            ->assertJsonPath('api_groups.admin', '/admin')
+            ->assertJsonPath('api_groups.wechat_pay_refund_notify', '/api/wechat-pay/refund-notify');
+    }
+
     public function test_required_routes_are_registered(): void
     {
         $required = [

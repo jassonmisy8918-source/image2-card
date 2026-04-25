@@ -49,7 +49,7 @@ const defaultState: DashboardState = {
   ],
   checks: [
     { key: 'miniapp', name: '微信小程序', status: 'unknown', detail: '未检查' },
-    { key: 'ai', name: 'AI Provider', status: 'unknown', detail: '未检查' },
+    { key: 'ai', name: 'AI 服务商', status: 'unknown', detail: '未检查' },
     { key: 'cos', name: '腾讯 COS', status: 'unknown', detail: '未检查' },
     { key: 'pay', name: '微信支付', status: 'unknown', detail: '未检查' },
     { key: 'ad', name: '激励广告', status: 'unknown', detail: '未检查' },
@@ -134,9 +134,9 @@ export function DashboardPage(): JSX.Element {
             },
             {
               key: 'ai',
-              name: 'AI Provider',
+              name: 'AI 服务商',
               status: configStatus(aiConfig?.is_enabled, Boolean(aiConfig)),
-              detail: aiConfig ? `${aiConfig.model} / ${aiConfig.has_api_key ? 'Key 已保存' : 'Key 未保存'}` : '未保存 Provider'
+              detail: aiConfig ? `${aiConfig.model} / ${aiConfig.has_api_key ? 'Key 已保存' : 'Key 未保存'}` : '未保存服务商配置'
             },
             {
               key: 'cos',

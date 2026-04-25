@@ -175,9 +175,8 @@ class WechatAuthService
             return false;
         }
 
-        return app()->environment(['local', 'testing'])
-            || str_starts_with($code, 'mock_')
-            || str_starts_with($code, 'test_');
+        // Admin/config mistakes must not let mock codes bypass WeChat in deployed environments.
+        return app()->environment(['local', 'testing']);
     }
 
     private function resolveInviterId(?string $inviteCode): ?int

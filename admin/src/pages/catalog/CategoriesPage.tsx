@@ -18,7 +18,7 @@ export function CategoriesPage(): JSX.Element {
       const result = await fetchCategories();
       setItems(result.data);
     } catch (error) {
-      message.error(getApiErrorMessage(error, 'Failed to load categories'));
+      message.error(getApiErrorMessage(error, '加载分类失败'));
     } finally {
       setLoading(false);
     }
@@ -36,33 +36,33 @@ export function CategoriesPage(): JSX.Element {
         sort_order: Number(values.sort_order ?? 0),
         is_enabled: Boolean(values.is_enabled)
       });
-      message.success('Category saved');
+      message.success('分类已保存');
       form.resetFields();
       await load();
     } catch (error) {
-      message.error(getApiErrorMessage(error, 'Failed to save category'));
+      message.error(getApiErrorMessage(error, '保存分类失败'));
     }
   };
 
   return (
-    <PageCard title="Categories" description="Category depth is capped at two levels.">
+    <PageCard title="分类管理" description="维护两级分类，三级分类会被后端拒绝。">
       <Space direction="vertical" size="large" style={{ width: '100%' }}>
         <Form form={form} layout="vertical" onFinish={submit} initialValues={{ sort_order: 0, is_enabled: true }}>
-          <Typography.Title level={5}>Create category</Typography.Title>
-          <Form.Item name="name" label="Name" rules={[{ required: true }]}>
+          <Typography.Title level={5}>新增分类</Typography.Title>
+          <Form.Item name="name" label="分类名称" rules={[{ required: true, message: '请输入分类名称' }]}>
             <Input />
           </Form.Item>
-          <Form.Item name="parent_id" label="Parent category ID" extra="Leave empty for level 1. Parent must be level 1; level 3 is rejected by the API.">
+          <Form.Item name="parent_id" label="父级分类 ID" extra="留空表示一级分类；父级只能是一级分类，三级分类会被后端拒绝。">
             <InputNumber min={1} style={{ width: '100%' }} />
           </Form.Item>
-          <Form.Item name="sort_order" label="Sort order">
+          <Form.Item name="sort_order" label="排序值">
             <InputNumber min={0} style={{ width: '100%' }} />
           </Form.Item>
-          <Form.Item name="is_enabled" label="Enabled" valuePropName="checked">
+          <Form.Item name="is_enabled" label="启用" valuePropName="checked">
             <Switch />
           </Form.Item>
           <Button type="primary" htmlType="submit">
-            Save category
+            保存分类
           </Button>
         </Form>
         <Table
@@ -71,14 +71,14 @@ export function CategoriesPage(): JSX.Element {
           dataSource={items}
           columns={[
             { title: 'ID', dataIndex: 'id', width: 80 },
-            { title: 'Name', dataIndex: 'name' },
-            { title: 'Parent', dataIndex: 'parent_id', render: (value) => value ?? '-' },
-            { title: 'Level', dataIndex: 'level' },
-            { title: 'Sort', dataIndex: 'sort_order' },
+            { title: '分类名称', dataIndex: 'name' },
+            { title: '父级 ID', dataIndex: 'parent_id', render: (value) => value ?? '-' },
+            { title: '层级', dataIndex: 'level' },
+            { title: '排序', dataIndex: 'sort_order' },
             {
-              title: 'Enabled',
+              title: '状态',
               dataIndex: 'is_enabled',
-              render: (value) => <Tag color={value ? 'success' : 'default'}>{value ? 'Enabled' : 'Disabled'}</Tag>
+              render: (value) => <Tag color={value ? 'success' : 'default'}>{value ? '已启用' : '未启用'}</Tag>
             }
           ]}
         />

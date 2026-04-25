@@ -12,6 +12,14 @@ import { parseJsonField, stringifyJsonField } from './formHelpers';
 
 const { TextArea } = Input;
 
+const rewardRuleTypeLabels: Record<RewardRuleType, string> = {
+  ad: '激励视频广告',
+  first_generation: '首次生成',
+  first_recharge: '首次充值',
+  invite: '邀请奖励',
+  registration: '注册奖励'
+};
+
 interface RewardRuleFormValues extends Omit<RewardRulePayload, 'trigger_conditions' | 'claim_limits'> {
   type: RewardRuleType;
   trigger_conditions?: string;
@@ -47,7 +55,7 @@ export function RewardRulesPage(): JSX.Element {
         fillRule(items[0]);
       }
     } catch (error) {
-      message.error(getApiErrorMessage(error, 'Failed to load reward rules'));
+      message.error(getApiErrorMessage(error, '加载奖励规则失败'));
     } finally {
       setLoading(false);
     }
@@ -67,7 +75,7 @@ export function RewardRulesPage(): JSX.Element {
     try {
       fillRule(await fetchRewardRule(type));
     } catch (error) {
-      message.error(getApiErrorMessage(error, 'Failed to load reward rule'));
+      message.error(getApiErrorMessage(error, '加载奖励规则失败'));
     }
   };
 
@@ -89,10 +97,10 @@ export function RewardRulesPage(): JSX.Element {
         return [...next, rule].sort((left, right) => rewardRuleTypes.indexOf(left.type) - rewardRuleTypes.indexOf(right.type));
       });
       fillRule(rule);
-      setSaveStatus('Reward rule saved');
-      message.success('Reward rule saved');
+      setSaveStatus('奖励规则已保存');
+      message.success('奖励规则已保存');
     } catch (error) {
-      const errorMessage = getApiErrorMessage(error, 'Failed to save reward rule');
+      const errorMessage = getApiErrorMessage(error, '保存奖励规则失败');
       setSaveError(errorMessage);
       message.error(errorMessage);
     } finally {
@@ -101,7 +109,7 @@ export function RewardRulesPage(): JSX.Element {
   };
 
   return (
-    <PageCard title="Reward Rules" description="Toggle and limit all diamond gift scenarios.">
+    <PageCard title="奖励规则" description="管理注册、邀请、广告、首次生成和首次充值的钻石奖励。">
       <Space direction="vertical" size="large" style={{ width: '100%' }}>
         {saveStatus ? <Alert type="success" showIcon message={saveStatus} /> : null}
         {saveError ? <Alert type="error" showIcon message={saveError} /> : null}
@@ -109,54 +117,46 @@ export function RewardRulesPage(): JSX.Element {
           <Alert
             type="info"
             showIcon
-            message="Saved reward rule"
+            message="当前奖励规则"
             description={(
               <Space direction="vertical" size="small">
                 <span>
-                  Rule type: {savedRule.type}
+                  规则类型: {rewardRuleTypeLabels[savedRule.type] ?? savedRule.type}
                 </span>
                 <span>
-                  Enabled: <Tag color={savedRule.is_enabled ? 'success' : 'default'}>{savedRule.is_enabled ? 'Yes' : 'No'}</Tag>
+                  状态: <Tag color={savedRule.is_enabled ? 'success' : 'default'}>{savedRule.is_enabled ? '已启用' : '未启用'}</Tag>
                 </span>
                 <span>
-                  Diamonds: {savedRule.diamonds}
+                  奖励钻石: {savedRule.diamonds}
                 </span>
               </Space>
             )}
           />
         ) : null}
         <Form form={form} layout="vertical" onFinish={submit} initialValues={{ type: 'registration', is_enabled: false, diamonds: 0 }}>
-          <Form.Item name="type" label="Rule type" rules={[{ required: true }]}>
+          <Form.Item name="type" label="规则类型" rules={[{ required: true, message: '请选择规则类型' }]}>
             <Select
               onChange={(type) => void handleTypeChange(type)}
               options={rewardRuleTypes.map((type) => ({
                 value: type,
-                label: type === 'ad'
-                  ? 'Rewarded video ad'
-                  : type === 'first_generation'
-                    ? 'First generation'
-                    : type === 'first_recharge'
-                      ? 'First recharge'
-                      : type === 'invite'
-                        ? 'Invite'
-                        : 'Registration'
+                label: rewardRuleTypeLabels[type]
               }))}
             />
           </Form.Item>
-          <Form.Item name="is_enabled" label="Enabled" valuePropName="checked">
+          <Form.Item name="is_enabled" label="启用" valuePropName="checked">
             <Switch />
           </Form.Item>
-          <Form.Item name="diamonds" label="Gift diamonds">
+          <Form.Item name="diamonds" label="奖励钻石">
             <InputNumber min={0} style={{ width: '100%' }} />
           </Form.Item>
-          <Form.Item name="trigger_conditions" label="Trigger conditions JSON">
+          <Form.Item name="trigger_conditions" label="触发条件 JSON">
             <TextArea rows={4} placeholder='{"once":true}' />
           </Form.Item>
-          <Form.Item name="claim_limits" label="Claim limits JSON">
+          <Form.Item name="claim_limits" label="领取限制 JSON">
             <TextArea rows={4} placeholder='{"per_user":1}' />
           </Form.Item>
           <Button type="primary" htmlType="submit" loading={saving}>
-            Save
+            保存
           </Button>
         </Form>
         <Table
@@ -165,18 +165,18 @@ export function RewardRulesPage(): JSX.Element {
           dataSource={rules}
           pagination={false}
           columns={[
-            { title: 'Rule type', dataIndex: 'type' },
+            { title: '规则类型', dataIndex: 'type', render: (type: RewardRuleType) => rewardRuleTypeLabels[type] ?? type },
             {
-              title: 'Enabled',
+              title: '状态',
               dataIndex: 'is_enabled',
-              render: (value: boolean) => <Tag color={value ? 'success' : 'default'}>{value ? 'Yes' : 'No'}</Tag>
+              render: (value: boolean) => <Tag color={value ? 'success' : 'default'}>{value ? '已启用' : '未启用'}</Tag>
             },
-            { title: 'Diamonds', dataIndex: 'diamonds' },
+            { title: '奖励钻石', dataIndex: 'diamonds' },
             {
-              title: 'Action',
+              title: '操作',
               render: (_, record) => (
                 <Button size="small" onClick={() => fillRule(record)}>
-                  Edit
+                  编辑
                 </Button>
               )
             }

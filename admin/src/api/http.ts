@@ -44,10 +44,10 @@ export function registerUnauthorizedHandler(handler: UnauthorizedHandler): () =>
   };
 }
 
-export function getApiErrorMessage(error: unknown, fallbackMessage = 'Request failed'): string {
+export function getApiErrorMessage(error: unknown, fallbackMessage = '请求失败'): string {
   if (axios.isAxiosError<unknown>(error)) {
     if (!error.response) {
-      return 'Unable to reach the admin API. Check your network connection and server status.';
+      return '无法连接管理端 API，请检查网络连接和服务状态。';
     }
 
     const responseData = error.response?.data;
@@ -85,15 +85,15 @@ export function getApiErrorMessage(error: unknown, fallbackMessage = 'Request fa
     }
 
     if (error.response?.status === 401) {
-      return 'Login has expired or is invalid. Please sign in again.';
+      return '登录已过期或无效，请重新登录。';
     }
 
     if (error.response?.status === 403) {
-      return 'You do not have permission to access this admin page.';
+      return '当前账号没有访问该管理页面的权限。';
     }
 
     if (error.response?.status === 422) {
-      return 'Submitted data is invalid. Please check the form and try again.';
+      return '提交数据校验失败，请检查表单后重试。';
     }
   }
 

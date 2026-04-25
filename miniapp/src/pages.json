@@ -94,6 +94,12 @@
       "style": {
         "navigationBarTitleText": "邀请好友"
       }
+    },
+    {
+      "path": "pages/static-showcase/index",
+      "style": {
+        "navigationBarTitleText": "静态设计稿"
+      }
     }
   ],
   "tabBar": {

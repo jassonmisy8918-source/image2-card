@@ -397,8 +397,8 @@
       </view>
 
       <view class="showcase-registration-note">
-        当前没有注册到 pages.json，避免和正在修改业务页的 subagent 冲突。后续接入时只需要在
-        miniapp/src/pages.json 或 miniapp/pages.json 增加 pages/static-showcase/index，用作视觉验收页。
+        当前页面已注册到 miniapp/pages.json 和 miniapp/src/pages.json，可通过 pages/static-showcase/index 作为视觉验收页打开。
+        后续业务页迁移时以本页 mock、ui-figma.json 和 ui-figma.md 对齐页面结构与设计 token。
       </view>
     </view>
   </scroll-view>

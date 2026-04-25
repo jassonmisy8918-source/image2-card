@@ -1,6 +1,7 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import { ConfigProvider } from 'antd';
+import zhCN from 'antd/locale/zh_CN';
 
 import App from './App';
 import { adminTheme } from './styles/theme';
@@ -9,7 +10,7 @@ import 'antd/dist/reset.css';
 
 ReactDOM.createRoot(document.getElementById('root') as HTMLElement).render(
   <React.StrictMode>
-    <ConfigProvider theme={adminTheme}>
+    <ConfigProvider theme={adminTheme} locale={zhCN}>
       <App />
     </ConfigProvider>
   </React.StrictMode>

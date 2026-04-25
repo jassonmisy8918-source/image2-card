@@ -56,7 +56,7 @@ export function LoginPage(): JSX.Element {
         <Card className="login-card" bordered={false}>
           <Flex vertical align="center" justify="center" style={{ minHeight: 220, gap: 12 }}>
             <Spin size="large" />
-            <Typography.Text type="secondary">Checking existing admin session...</Typography.Text>
+            <Typography.Text type="secondary">正在检查已有管理员会话...</Typography.Text>
           </Flex>
         </Card>
       </main>
@@ -71,13 +71,13 @@ export function LoginPage(): JSX.Element {
       const session = await login(values);
 
       if (!session.accessToken && !session.token) {
-        throw new Error('Login succeeded but no admin token was returned.');
+        throw new Error('登录成功，但接口未返回管理员访问令牌。');
       }
 
-      message.success('Signed in successfully.');
+      message.success('登录成功。');
       navigate((location.state as { from?: string } | null)?.from ?? '/dashboard', { replace: true });
     } catch (error) {
-      const errorMessage = getApiErrorMessage(error, 'Unable to sign in. Check your email and password and try again.');
+      const errorMessage = getApiErrorMessage(error, '无法登录，请检查邮箱和密码后重试。');
       setSubmitError(errorMessage);
       message.error(errorMessage);
     } finally {
@@ -88,28 +88,28 @@ export function LoginPage(): JSX.Element {
   return (
     <main className="login-page">
       <Card className="login-card" bordered={false}>
-        <Typography.Title level={3}>Images2 Pro Admin</Typography.Title>
+        <Typography.Title level={3}>Images2 Pro 管理后台</Typography.Title>
         <Typography.Paragraph type="secondary">
-          Use an admin token issued by the Laravel API. Provider keys and payment secrets stay server-side.
+          使用 Laravel API 签发的管理员令牌登录，服务商密钥和支付密钥只保存在服务端。
         </Typography.Paragraph>
         {submitError ? (
           <Alert
             style={{ marginBottom: 16 }}
             type="error"
             showIcon
-            message="Sign-in failed"
+            message="登录失败"
             description={submitError}
           />
         ) : null}
         <Form layout="vertical" onFinish={submit} onValuesChange={() => submitError && setSubmitError(null)}>
-          <Form.Item name="email" label="Email" rules={[{ required: true }, { type: 'email' }]}>
+          <Form.Item name="email" label="邮箱" rules={[{ required: true, message: '请输入邮箱' }, { type: 'email', message: '请输入有效邮箱' }]}>
             <Input autoComplete="username" />
           </Form.Item>
-          <Form.Item name="password" label="Password" rules={[{ required: true }]}>
+          <Form.Item name="password" label="密码" rules={[{ required: true, message: '请输入密码' }]}>
             <Input.Password autoComplete="current-password" />
           </Form.Item>
           <Button type="primary" htmlType="submit" loading={loading} block>
-            Sign in
+            登录
           </Button>
         </Form>
       </Card>

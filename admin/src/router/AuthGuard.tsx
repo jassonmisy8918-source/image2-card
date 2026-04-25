@@ -65,7 +65,7 @@ export function AuthGuard({ children, route }: AuthGuardProps): JSX.Element {
           return;
         }
 
-        messageApi.error(getApiErrorMessage(error, 'Unable to verify the current login session.'));
+        messageApi.error(getApiErrorMessage(error, '无法校验当前登录状态。'));
         setStatus('blocked');
       });
 
@@ -84,7 +84,7 @@ export function AuthGuard({ children, route }: AuthGuardProps): JSX.Element {
         {contextHolder}
         <Flex vertical align="center" justify="center" style={{ minHeight: '50vh', gap: 12 }}>
           <Spin size="large" />
-          <Typography.Text type="secondary">Verifying admin session...</Typography.Text>
+          <Typography.Text type="secondary">正在校验管理员会话...</Typography.Text>
         </Flex>
       </>
     );

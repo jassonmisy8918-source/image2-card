@@ -68,6 +68,7 @@ if (class_exists(Application::class)) {
 }
 
 return [
-    'status' => 'placeholder',
+    'service' => 'images2-pro-backend',
+    'status' => 'bootstrap_unavailable',
     'message' => 'Install Laravel dependencies to activate the bootstrap application.',
 ];

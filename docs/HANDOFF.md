@@ -406,3 +406,38 @@ Recommended server validation order for this batch:
 6. Validate each export endpoint with the same filters used by the corresponding list page, then inspect filename, content type, CSV headers, encoding, row count, and cap behavior.
 7. Run admin `npm run typecheck` and `npm run build`, then browser-test the detail drawers and export buttons against the verified backend.
 8. Only after internal admin contracts pass, continue with WeChat Pay callbacks/refunds, COS upload, AI generation, ad reward, and miniapp DevTools validation.
+
+## 2026-04-25 Integrated update: production guardrails and UI closure
+
+This pass used three native subagents and main-process integration. It still did not start Docker, run real WeChat/COS/AI/payment/ad callbacks, or perform browser/WeChat DevTools validation on this laptop.
+
+- Backend mock WeChat login is now limited to `local` and `testing` environments. Production-like environments must call real `jscode2session` even if `allow_mock_login` is accidentally enabled.
+- Backend root route now returns a non-sensitive runtime health summary instead of a placeholder response, and route/auth tests document the expected behavior.
+- Backend and project READMEs now list the current API groups, callback endpoints, admin operation surfaces, and server validation expectations.
+- Admin UI is now localized further into Chinese for navigation groups, page titles, common auth/API errors, login, categories, image types, reward rules, and dashboard provider labels.
+- Admin navigation is grouped into `工作台`, `内容配置`, `系统配置`, and `运营管理`; the old unused `RoutePlaceholder` component was removed.
+- Miniapp static design showcase is now registered in both `miniapp/pages.json` and `miniapp/src/pages.json` as `pages/static-showcase/index`, so it can be opened as a Figma visual acceptance page.
+- The static showcase note now points back to `ui-figma.json`, `ui-figma.md`, and the shared miniapp token rules.
+
+Current non-Docker verification:
+
+```powershell
+git diff --check -- . ':!.omx'
+$files = git diff --name-only -- . ':!.omx'; foreach ($file in $files) { if (Test-Path -LiteralPath $file -PathType Leaf) { Select-String -LiteralPath $file -Pattern '^(<<<<<<<|=======|>>>>>>>)' } }
+node -e "const fs=require('fs'); for (const f of ['miniapp/pages.json','miniapp/src/pages.json']) { const j=JSON.parse(fs.readFileSync(f,'utf8')); if (!j.pages.some(p=>p.path==='pages/static-showcase/index')) throw new Error(f+' missing static showcase'); console.log(f+': '+j.pages.length+' pages'); }"
+where.exe php
+where.exe composer
+```
+
+Additional file-level diagnostics:
+
+- Admin key files `AdminLayout.tsx`, `routes.tsx`, `CategoriesPage.tsx`, and `RewardRulesPage.tsx` reported `diagnosticCount=0` through OMX code-intel.
+- Miniapp static showcase page reported `diagnosticCount=0` through OMX code-intel.
+- Admin lane reported `npm run typecheck` and `npm run build` passed before main integration; Vite still warned about chunks larger than 500 kB.
+- Miniapp lane reported `npm run typecheck` passed before main integration.
+
+Known remaining gaps:
+
+- Local PHP and Composer are still unavailable, so the new PHP tests were not executed locally.
+- Backend route loading, PHPUnit, migrations, real WeChat login, WeChat Pay, COS, AI, ad reward callbacks, admin browser flows, and WeChat DevTools remain deferred to the server validation phase.
+- Git continues to print LF/CRLF conversion warnings on touched files.

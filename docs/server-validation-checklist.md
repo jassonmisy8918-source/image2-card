@@ -20,6 +20,7 @@ skips real integration testing.
 - Run PHP static checks or PHPUnit after the runtime is available.
 - Verify admin-configurable values are used for COS, WeChat miniapp, WeChat Pay, AI providers, ad rewards, and diamond packages.
 - Verify operation logs capture sensitive configuration changes without storing secret plaintext.
+- Verify mock WeChat login cannot authenticate users when `APP_ENV` is not `local` or `testing`, even if `WECHAT_MINIAPP_MOCK_LOGIN` or the admin `allow_mock_login` setting is enabled.
 
 ## 3. Admin checks
 
@@ -41,7 +42,7 @@ skips real integration testing.
 
 ## 5. External integration checks
 
-- WeChat login: real code-to-session flow succeeds and mock login is disabled.
+- WeChat login: real code-to-session flow succeeds, mock login is disabled in production, and `mock_*` or `test_*` codes cannot bypass `jscode2session`.
 - WeChat Pay: create order, query order, close unpaid order, refund, query refund, payment notify, and refund notify are idempotent.
 - COS: backend creates temporary upload credentials or server-side uploads, persists final object URLs, and rejects invalid object keys.
 - AI: enabled providers use backend-managed credentials and produce generation records with failure reasons.

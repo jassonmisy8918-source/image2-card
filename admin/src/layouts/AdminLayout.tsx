@@ -2,10 +2,11 @@ import { useEffect, useState } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 
 import { Button, Layout, Menu, Space, Tag, Typography, message } from 'antd';
+import type { MenuProps } from 'antd';
 
 import { getCachedAuthSession, hasAccessToken, logout } from '@/api/auth';
 import { getApiErrorMessage, registerUnauthorizedHandler } from '@/api/http';
-import { appRouteTable } from '@/router/routes';
+import { appRouteGroups, appRouteTable } from '@/router/routes';
 
 const { Header, Sider, Content } = Layout;
 
@@ -16,14 +17,23 @@ export function AdminLayout(): JSX.Element {
   const [logoutLoading, setLogoutLoading] = useState(false);
   const tokenReady = hasAccessToken();
   const session = getCachedAuthSession();
-  const menuItems = appRouteTable.map((route) => ({
-    key: route.path,
-    label: route.label
+  const currentRoute = appRouteTable.find((route) => route.path === location.pathname) ?? appRouteTable[0];
+  const menuItems: MenuProps['items'] = appRouteGroups.map((group) => ({
+    key: group.key,
+    label: group.label,
+    type: 'group',
+    children: appRouteTable
+      .filter((route) => route.group === group.key)
+      .map((route) => ({
+        key: route.path,
+        label: route.label,
+        title: route.description
+      }))
   }));
 
   useEffect(() => {
     return registerUnauthorizedHandler(() => {
-      messageApi.error('Login has expired. Please sign in again.');
+      messageApi.error('登录已过期，请重新登录。');
       navigate('/login', {
         replace: true,
         state: { from: location.pathname }
@@ -36,9 +46,9 @@ export function AdminLayout(): JSX.Element {
 
     try {
       await logout();
-      messageApi.success('Signed out successfully.');
+      messageApi.success('已退出登录。');
     } catch (error) {
-      messageApi.warning(getApiErrorMessage(error, 'Signed out locally because the server logout request failed.'));
+      messageApi.warning(getApiErrorMessage(error, '服务端退出失败，已清理本地登录态。'));
     } finally {
       setLogoutLoading(false);
       navigate('/login', { replace: true });
@@ -53,7 +63,7 @@ export function AdminLayout(): JSX.Element {
           <Typography.Title level={4} style={{ margin: 0 }}>
             Images2 Pro
           </Typography.Title>
-          <Typography.Text type="secondary">Admin Console</Typography.Text>
+          <Typography.Text type="secondary">管理后台</Typography.Text>
         </div>
         <Menu
           mode="inline"
@@ -64,14 +74,21 @@ export function AdminLayout(): JSX.Element {
       </Sider>
       <Layout>
         <Header className="admin-header">
+          <div className="admin-page-heading">
+            <Typography.Text type="secondary">当前位置</Typography.Text>
+            <Typography.Title level={4} style={{ margin: 0 }}>
+              {currentRoute?.label ?? '管理后台'}
+            </Typography.Title>
+            <Typography.Text type="secondary">{currentRoute?.description ?? '管理端页面'}</Typography.Text>
+          </div>
           <Space size="middle">
-            <Tag color={tokenReady ? 'success' : 'default'}>{tokenReady ? 'Signed in' : 'No token'}</Tag>
+            <Tag color={tokenReady ? 'success' : 'default'}>{tokenReady ? '已登录' : '未登录'}</Tag>
             {session?.admin?.email ? <Typography.Text>{session.admin.email}</Typography.Text> : null}
             <Typography.Text type="secondary">
-              Secrets are submitted to backend APIs only and are not stored in localStorage.
+              密钥仅提交到后端接口，不写入 localStorage。
             </Typography.Text>
             <Button onClick={() => void handleLogout()} loading={logoutLoading}>
-              Sign out
+              退出登录
             </Button>
           </Space>
         </Header>
