@@ -59,7 +59,7 @@ import { onLoad, onShow } from '@dcloudio/uni-app';
 
 import { createGeneration, fetchImageType, uploadImage } from '@/api';
 import { readUploadId } from '@/api/normalize';
-import { REGENERATE_CONTEXT_KEY } from '@/constants/storage';
+import { CREATE_CONTEXT_KEY, REGENERATE_CONTEXT_KEY } from '@/constants/storage';
 import { useConfigStore } from '@/stores';
 import type { ImageType } from '@/types';
 
@@ -105,8 +105,29 @@ onLoad(async (query) => {
 });
 
 onShow(() => {
-  void applyRegenerateContext();
+  void applyStoredContexts();
 });
+
+async function applyStoredContexts() {
+  await applyCreateContext();
+  await applyRegenerateContext();
+}
+
+async function applyCreateContext() {
+  const context = uni.getStorageSync(CREATE_CONTEXT_KEY) as { imageTypeId?: string; generateCount?: number } | '';
+  if (!context || typeof context !== 'object') {
+    return;
+  }
+
+  uni.removeStorageSync(CREATE_CONTEXT_KEY);
+  if (context.imageTypeId) {
+    imageTypeId.value = String(context.imageTypeId);
+  }
+  if (context.generateCount && generateCounts.includes(context.generateCount)) {
+    generateCount.value = context.generateCount;
+  }
+  await loadSelectedType();
+}
 
 async function applyRegenerateContext() {
   const context = uni.getStorageSync(REGENERATE_CONTEXT_KEY) as { imageTypeId?: string; generateCount?: number } | '';

@@ -9,17 +9,17 @@
     </view>
 
     <view class="diamond-card" @tap="go('/pages/wallet/balance/index')">
-      <text class="diamond-label">钻石余额</text>
+      <text class="diamond-label">{{ profileText.balance_title }}</text>
       <view class="row-between">
         <text class="diamond-value">💎 {{ user.balance?.diamonds ?? 0 }}</text>
-        <button class="recharge-button">充值</button>
+        <button class="recharge-button">{{ profileText.recharge_button_text }}</button>
       </view>
       <text v-if="balanceLoading" class="diamond-note">余额加载中...</text>
       <text v-else-if="balanceError" class="diamond-note">{{ balanceError }}</text>
     </view>
 
     <view class="section">
-      <text class="section-title">我的服务</text>
+      <text class="section-title">{{ profileText.service_title }}</text>
       <view class="menu-grid">
         <view v-for="item in menus" :key="item.url" class="menu-item" @tap="go(item.url)">
           <text class="menu-icon">{{ item.icon }}</text>
@@ -29,9 +29,9 @@
     </view>
 
     <view class="invite-banner" @tap="go('/pages/rewards/invite/index')">
-      <text class="title-sm">邀请好友得钻石</text>
+      <text class="title-sm invite-title">{{ profileText.invite_banner_title }}</text>
       <text class="meta-text">{{ inviteBannerText }}</text>
-      <button class="secondary-button compact-button">去邀请</button>
+      <button class="secondary-button compact-button invite-button">{{ profileText.invite_banner_cta }}</button>
     </view>
     <CenterCreateTab />
   </view>
@@ -42,18 +42,20 @@ import { computed, onMounted, ref } from 'vue';
 
 import { fetchInviteInfo } from '@/api';
 import CenterCreateTab from '@/components/CenterCreateTab.vue';
-import { useUserStore } from '@/stores';
+import { useConfigStore, useUserStore } from '@/stores';
 import type { InviteInfo } from '@/types';
 
 const user = useUserStore();
+const configStore = useConfigStore();
 const balanceLoading = ref(true);
 const balanceError = ref('');
 const inviteInfo = ref<InviteInfo>({});
 const inviteLoading = ref(true);
 const avatarText = computed(() => user.profile?.nickname?.slice(0, 1) || '我');
+const profileText = computed(() => configStore.config.profile);
 const inviteBannerText = computed(() => {
   if (inviteLoading.value) {
-    return '邀请奖励加载中';
+    return profileText.value.invite_banner_loading_text;
   }
   if (inviteInfo.value.rules?.[0]) {
     return inviteInfo.value.rules[0];
@@ -63,16 +65,17 @@ const inviteBannerText = computed(() => {
   }
   return '查看后端配置的邀请奖励规则';
 });
-const menus = [
-  { title: '生成历史', icon: '◎', url: '/pages/history/index' },
-  { title: '订单记录', icon: '▣', url: '/pages/orders/index' },
-  { title: '充值记录', icon: '◇', url: '/pages/recharge-records/index' },
-  { title: '广告奖励', icon: '♡', url: '/pages/rewards/ad/index' },
-  { title: '邀请好友', icon: '⇄', url: '/pages/rewards/invite/index' },
-  { title: '钻石流水', icon: '✦', url: '/pages/wallet/diamond-records/index' }
-];
+const menus = computed(() => [
+  { title: profileText.value.menu_generation_history, icon: '◎', url: '/pages/history/index' },
+  { title: profileText.value.menu_orders, icon: '▣', url: '/pages/orders/index' },
+  { title: profileText.value.menu_recharge_records, icon: '◇', url: '/pages/recharge-records/index' },
+  { title: profileText.value.menu_ad_rewards, icon: '♡', url: '/pages/rewards/ad/index' },
+  { title: profileText.value.menu_invite, icon: '⇄', url: '/pages/rewards/invite/index' },
+  { title: profileText.value.menu_wallet, icon: '✦', url: '/pages/wallet/diamond-records/index' }
+]);
 
 onMounted(() => {
+  void configStore.loadConfig();
   user.hydrateProfileFromSession();
   void loadBalance();
   void loadInviteInfo();
@@ -204,7 +207,15 @@ function go(url: string) {
   margin-top: 32rpx;
   padding: 32rpx;
   border-radius: 32rpx;
-  background: #ffffff;
+  background: linear-gradient(135deg, rgba(108, 92, 231, 0.12) 0%, rgba(162, 155, 254, 0.22) 100%);
   box-shadow: $shadow-soft;
+}
+
+.invite-title {
+  color: $brand-primary;
+}
+
+.invite-button {
+  align-self: flex-start;
 }
 </style>

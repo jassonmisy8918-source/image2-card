@@ -3,17 +3,18 @@ import { useEffect, useState } from 'react';
 import { Button, Descriptions, Drawer, Form, Image, Input, Modal, Select, Space, Table, message } from 'antd';
 
 import { getApiErrorMessage } from '@/api/http';
-import { fetchGenerationTasks, refundGenerationTask, retryGenerationTask } from '@/api/operations';
+import { fetchGenerationTask, fetchGenerationTasks, refundGenerationTask, retryGenerationTask } from '@/api/operations';
 import { PageCard } from '@/components/PageCard';
 import type { PaginatedData } from '@/types/api';
 import type { AdminGenerationTask, AdminListQuery } from '@/types/operations';
 
-import { createEmptyPage, formatDate, renderJsonPreview, statusTag } from './tableHelpers';
+import { copyJsonToClipboard, createEmptyPage, formatDate, renderJsonPreview, statusTag } from './tableHelpers';
 
 export function GenerationTasksPage(): JSX.Element {
   const [form] = Form.useForm<AdminListQuery>();
   const [page, setPage] = useState<PaginatedData<AdminGenerationTask>>(createEmptyPage());
   const [loading, setLoading] = useState(false);
+  const [detailLoading, setDetailLoading] = useState(false);
   const [selected, setSelected] = useState<AdminGenerationTask | null>(null);
 
   const getFilters = (): AdminListQuery => form.getFieldsValue();
@@ -36,6 +37,28 @@ export function GenerationTasksPage(): JSX.Element {
   const resetFilters = (): void => {
     form.resetFields();
     void load(1, page.per_page);
+  };
+
+  const openTaskDetail = async (record: AdminGenerationTask): Promise<void> => {
+    setSelected(record);
+    setDetailLoading(true);
+
+    try {
+      setSelected(await fetchGenerationTask(record.id));
+    } catch (error) {
+      message.error(getApiErrorMessage(error, '加载生成任务详情失败'));
+    } finally {
+      setDetailLoading(false);
+    }
+  };
+
+  const copyRecordJson = async (record: AdminGenerationTask): Promise<void> => {
+    try {
+      await copyJsonToClipboard(record);
+      message.success('已复制生成任务 JSON');
+    } catch (error) {
+      message.error(getApiErrorMessage(error, '复制生成任务 JSON 失败'));
+    }
   };
 
   const confirmRetry = (record: AdminGenerationTask): void => {
@@ -132,15 +155,18 @@ export function GenerationTasksPage(): JSX.Element {
             { title: '模板', dataIndex: 'image_type_name', render: (value, record) => value ?? record.image_type_id ?? '-' },
             { title: '扣费', dataIndex: 'diamonds_cost', render: (value) => value ?? 0 },
             { title: '状态', dataIndex: 'status', render: (value) => statusTag(value) },
-            { title: '退款状态', dataIndex: 'refund_status', render: (value) => (value ? statusTag(value) : '-') },
+            { title: '钻石退款', dataIndex: 'refunded_at', render: (value) => (value ? statusTag('refunded') : '-') },
             { title: '失败原因', dataIndex: 'failure_reason', ellipsis: true },
             { title: '更新时间', dataIndex: 'updated_at', render: formatDate },
             {
               title: '操作',
               render: (_, record) => (
                 <Space>
-                  <Button size="small" onClick={() => setSelected(record)}>
+                  <Button size="small" onClick={() => void openTaskDetail(record)}>
                     详情
+                  </Button>
+                  <Button size="small" onClick={() => void copyRecordJson(record)}>
+                    复制 JSON
                   </Button>
                   <Button size="small" disabled={record.status !== 'failed'} onClick={() => confirmRetry(record)}>
                     重试
@@ -154,7 +180,20 @@ export function GenerationTasksPage(): JSX.Element {
           ]}
         />
 
-        <Drawer title="生成任务详情" open={Boolean(selected)} width={640} onClose={() => setSelected(null)}>
+        <Drawer
+          title="生成任务详情"
+          open={Boolean(selected)}
+          width={640}
+          onClose={() => setSelected(null)}
+          extra={selected ? (
+            <Space>
+              <Button loading={detailLoading} onClick={() => void openTaskDetail(selected)}>
+                刷新详情
+              </Button>
+              <Button onClick={() => void copyRecordJson(selected)}>复制 JSON</Button>
+            </Space>
+          ) : null}
+        >
           {selected ? (
             <Space direction="vertical" size="large" style={{ width: '100%' }}>
               <Descriptions column={1} bordered size="small">
@@ -163,7 +202,7 @@ export function GenerationTasksPage(): JSX.Element {
                 <Descriptions.Item label="模板">{selected.image_type_name ?? selected.image_type_id ?? '-'}</Descriptions.Item>
                 <Descriptions.Item label="扣费">{selected.diamonds_cost ?? 0}</Descriptions.Item>
                 <Descriptions.Item label="状态">{statusTag(selected.status)}</Descriptions.Item>
-                <Descriptions.Item label="退款状态">{selected.refund_status ? statusTag(selected.refund_status) : '-'}</Descriptions.Item>
+                <Descriptions.Item label="钻石退款">{selected.refunded_at ? statusTag('refunded') : '-'}</Descriptions.Item>
                 <Descriptions.Item label="失败原因">{selected.failure_reason ?? '-'}</Descriptions.Item>
                 <Descriptions.Item label="提示词">{selected.prompt ?? '-'}</Descriptions.Item>
                 <Descriptions.Item label="创建时间">{formatDate(selected.created_at)}</Descriptions.Item>

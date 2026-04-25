@@ -140,6 +140,7 @@ export function DiamondLedgersPage(): JSX.Element {
                 </Typography.Text>
               )
             },
+            { title: '变动前余额', dataIndex: 'balance_before', render: (value) => value ?? '-' },
             { title: '变动后余额', dataIndex: 'balance_after', render: (value) => value ?? '-' },
             { title: '来源', dataIndex: 'source_type', render: (value) => (value ? typeTag(value) : '-') },
             { title: '来源 ID', dataIndex: 'source_id', render: (value) => value ?? '-' },
@@ -173,6 +174,7 @@ export function DiamondLedgersPage(): JSX.Element {
               <Descriptions.Item label="用户 ID">{selected.user_id}</Descriptions.Item>
               <Descriptions.Item label="类型">{typeTag(selected.type)}</Descriptions.Item>
               <Descriptions.Item label="数量">{selected.amount}</Descriptions.Item>
+              <Descriptions.Item label="变动前余额">{selected.balance_before ?? '-'}</Descriptions.Item>
               <Descriptions.Item label="变动后余额">{selected.balance_after ?? '-'}</Descriptions.Item>
               <Descriptions.Item label="来源">{selected.source_type ? typeTag(selected.source_type) : '-'}</Descriptions.Item>
               <Descriptions.Item label="来源 ID">{selected.source_id ?? '-'}</Descriptions.Item>

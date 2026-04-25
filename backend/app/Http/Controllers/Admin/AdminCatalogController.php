@@ -12,9 +12,38 @@ use Illuminate\Validation\ValidationException;
 
 class AdminCatalogController extends Controller
 {
-    public function categories(): array
+    public function categories(Request $request): array
     {
-        return $this->success(Category::query()->with('children')->orderBy('sort_order')->paginate(50)->toArray());
+        $query = Category::query()->with('children');
+
+        if ($request->filled('keyword')) {
+            $keyword = trim((string) $request->query('keyword'));
+            $query->where(static function ($inner) use ($keyword): void {
+                $inner->where('name', 'like', '%' . $keyword . '%')
+                    ->orWhere('slug', 'like', '%' . $keyword . '%');
+            });
+        }
+
+        if ($request->filled('status')) {
+            $status = (string) $request->query('status');
+            if (in_array($status, ['enabled', 'disabled'], true)) {
+                $query->where('is_enabled', $status === 'enabled');
+            }
+        }
+
+        if ($request->filled('parent_id')) {
+            $query->where('parent_id', (int) $request->query('parent_id'));
+        }
+
+        if ($request->filled('level')) {
+            $query->where('level', (int) $request->query('level'));
+        }
+
+        return $this->success($query
+            ->orderBy('sort_order')
+            ->orderBy('id')
+            ->paginate($this->perPage($request))
+            ->toArray());
     }
 
     public function storeCategory(Request $request): array
@@ -31,9 +60,35 @@ class AdminCatalogController extends Controller
         return $this->success(['category' => $category->refresh()->toArray()]);
     }
 
-    public function imageTypes(): array
+    public function imageTypes(Request $request): array
     {
-        return $this->success(ImageType::query()->with('category')->orderBy('sort_order')->paginate(50)->toArray());
+        $query = ImageType::query()->with('category');
+
+        if ($request->filled('keyword')) {
+            $keyword = trim((string) $request->query('keyword'));
+            $query->where(static function ($inner) use ($keyword): void {
+                $inner->where('name', 'like', '%' . $keyword . '%')
+                    ->orWhere('slug', 'like', '%' . $keyword . '%')
+                    ->orWhere('description', 'like', '%' . $keyword . '%');
+            });
+        }
+
+        if ($request->filled('status')) {
+            $status = (string) $request->query('status');
+            if (in_array($status, ['enabled', 'disabled'], true)) {
+                $query->where('is_enabled', $status === 'enabled');
+            }
+        }
+
+        if ($request->filled('category_id')) {
+            $query->where('category_id', (int) $request->query('category_id'));
+        }
+
+        return $this->success($query
+            ->orderBy('sort_order')
+            ->orderBy('id')
+            ->paginate($this->perPage($request))
+            ->toArray());
     }
 
     public function storeImageType(Request $request): array

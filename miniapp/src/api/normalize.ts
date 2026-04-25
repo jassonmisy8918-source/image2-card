@@ -153,11 +153,7 @@ export function normalizeListResponse<T>(
   const source = Array.isArray(nested)
     ? nested
     : isPlainObject(nested)
-      ? Array.isArray(nested.items)
-        ? (nested.items as T[])
-        : Array.isArray(nested.data)
-          ? (nested.data as T[])
-          : []
+      ? (firstArrayValue(nested, ['items', 'data', 'list', 'records', 'rows', 'result']) as T[])
       : [];
   return {
     items: source.map((item) => normalizeItem(normalizeApiValue(item)))
@@ -210,24 +206,62 @@ function readStringArray(value: unknown): string[] {
   return Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string' && item.length > 0) : [];
 }
 
+function firstArrayValue(source: Record<string, unknown>, keys: string[]): unknown[] {
+  for (const key of keys) {
+    const value = source[key];
+    if (Array.isArray(value)) {
+      return value;
+    }
+  }
+
+  return [];
+}
+
+function readImageUrl(value: unknown): string {
+  if (typeof value === 'string') {
+    return value;
+  }
+
+  if (isPlainObject(value)) {
+    return readString(value.url ?? value.imageUrl ?? value.image_url ?? value.path ?? value.fileUrl ?? value.file_url);
+  }
+
+  return '';
+}
+
 function collectImageUrls(value: unknown): string[] {
   if (!Array.isArray(value)) {
-    return [];
+    const singleUrl = readImageUrl(value);
+    return singleUrl ? [singleUrl] : [];
   }
 
   return value
-    .map((item) => {
-      if (typeof item === 'string') {
-        return item;
-      }
-
-      if (isPlainObject(item)) {
-        return readString(item.url ?? item.imageUrl ?? item.image_url);
-      }
-
-      return '';
-    })
+    .map(readImageUrl)
     .filter((url, index, all): url is string => url.length > 0 && all.indexOf(url) === index);
+}
+
+function normalizeGenerationStatus(value: unknown): GenerationTask['status'] {
+  const status = readString(value, 'pending').toLowerCase();
+  const map: Record<string, GenerationTask['status']> = {
+    pending: 'pending',
+    waiting: 'pending',
+    queued: 'queued',
+    queueing: 'queued',
+    processing: 'processing',
+    running: 'processing',
+    generating: 'processing',
+    done: 'done',
+    success: 'succeeded',
+    succeeded: 'succeeded',
+    completed: 'succeeded',
+    finished: 'succeeded',
+    failed: 'failed',
+    error: 'failed',
+    cancelled: 'cancelled',
+    canceled: 'cancelled'
+  };
+
+  return map[status] ?? 'pending';
 }
 
 export function normalizeUserProfile(input?: UserProfile | null): UserProfile | null {
@@ -281,46 +315,61 @@ export function normalizeImageType(input: ImageType): ImageType {
 }
 
 export function normalizeGenerationTask(input: GenerationTask): GenerationTask {
-  const source = normalizeObjectResponse<GenerationTask>(input, ['task', 'generation']);
+  const source = normalizeObjectResponse<GenerationTask & Record<string, unknown>>(input, ['task', 'generation']);
   const resultImages = [
     ...collectImageUrls(source.resultImages),
     ...collectImageUrls(source.generatedImages),
-    ...collectImageUrls(source.storedImages)
+    ...collectImageUrls(source.storedImages),
+    ...collectImageUrls(source.images),
+    ...collectImageUrls(source.outputs),
+    ...collectImageUrls(source.resultImageUrl),
+    ...collectImageUrls(source.resultUrl),
+    ...collectImageUrls(source.outputImageUrl),
+    ...collectImageUrls(source.outputUrl),
+    ...collectImageUrls(source.imageUrl)
   ].filter((url, index, all) => all.indexOf(url) === index);
+  const status = normalizeGenerationStatus(source.status);
 
   return {
     id: String(source.id ?? ''),
     imageTypeId: source.imageTypeId != null ? String(source.imageTypeId) : undefined,
-    imageTypeName: source.imageTypeName,
-    status: source.status || 'pending',
-    progress: readNumber(source.progress),
+    imageTypeName: readString(source.imageTypeName ?? source.typeName ?? source.templateName),
+    status,
+    progress: status === 'done' || status === 'succeeded' ? 100 : readNumber(source.progress),
     generateCount: readNumber(source.generateCount ?? source.count, resultImages.length),
     count: readNumber(source.count ?? source.generateCount, resultImages.length),
     costDiamonds: readNumber(source.costDiamonds ?? source.diamonds),
     diamonds: readNumber(source.diamonds ?? source.costDiamonds),
-    createdAt: source.createdAt,
-    updatedAt: source.updatedAt,
-    completedAt: source.completedAt,
-    prompt: source.prompt,
-    inputImageUrl: source.inputImageUrl,
+    createdAt: readString(source.createdAt),
+    updatedAt: readString(source.updatedAt),
+    completedAt: readString(source.completedAt),
+    prompt: readString(source.prompt),
+    inputImageUrl: readImageUrl(source.inputImageUrl ?? source.inputUrl ?? source.sourceImageUrl ?? source.sourceUrl),
     resultImages,
     generatedImages: collectImageUrls(source.generatedImages),
     storedImages: collectImageUrls(source.storedImages),
-    failureReason: source.failureReason
+    failureReason: readString(source.failureReason ?? source.errorMessage ?? source.message)
   };
 }
 
 export function normalizeRechargePackage(input: RechargePackage): RechargePackage {
-  const source = normalizeApiValue(input) as RechargePackage;
+  const source = normalizeApiValue(input) as RechargePackage & Record<string, unknown>;
+  const amountCents =
+    source.amountCents ??
+    source.priceCents ??
+    source.totalCents ??
+    (source.amount != null ? readNumber(source.amount) * 100 : undefined) ??
+    (source.price != null ? readNumber(source.price) * 100 : undefined);
+  const status = readString(source.status);
 
   return {
     id: source.id,
-    name: readString(source.name, '充值套餐'),
-    diamonds: readNumber(source.diamonds),
-    bonusDiamonds: readNumber(source.bonusDiamonds),
-    amountCents: readNumber(source.amountCents),
+    name: readString(source.name ?? source.title ?? source.packageName, '充值套餐'),
+    diamonds: readNumber(source.diamonds ?? source.diamondAmount ?? source.amountDiamonds ?? source.points ?? source.credits),
+    bonusDiamonds: readNumber(source.bonusDiamonds ?? source.bonus ?? source.giftDiamonds),
+    amountCents: readNumber(amountCents),
     description: source.description ?? null,
-    isEnabled: readBoolean(source.isEnabled, true)
+    isEnabled: readBoolean(source.isEnabled ?? source.enabled, status ? status !== 'disabled' : true)
   };
 }
 
@@ -350,32 +399,42 @@ export function normalizeWechatPaymentParams(input?: WechatPaymentParams | null)
 }
 
 export function normalizeOrderRecord(input: OrderRecord): OrderRecord {
-  const source = normalizeApiValue(input) as OrderRecord;
+  const source = normalizeApiValue(input) as OrderRecord & Record<string, unknown>;
+  const amountCents =
+    source.amountCents ??
+    source.totalCents ??
+    source.priceCents ??
+    (source.amount != null ? readNumber(source.amount) * 100 : undefined);
 
   return {
     id: source.id,
     orderNo: readString(source.orderNo, String(source.id ?? '')),
-    title: source.title,
-    packageName: source.packageName ?? source.title,
+    title: readString(source.title ?? source.subject),
+    packageName: readString(source.packageName ?? source.packageTitle ?? source.title),
     amount: source.amount != null ? readNumber(source.amount) : undefined,
-    amountCents: source.amountCents != null ? readNumber(source.amountCents) : undefined,
-    diamonds: readNumber(source.diamonds),
-    status: readString(source.status, 'pending'),
-    createdAt: source.createdAt
+    amountCents: amountCents != null ? readNumber(amountCents) : undefined,
+    diamonds: readNumber(source.diamonds ?? source.diamondAmount),
+    status: readString(source.status ?? source.paymentStatus, 'pending'),
+    createdAt: readString(source.createdAt ?? source.paidAt)
   };
 }
 
 export function normalizeRechargeRecord(input: RechargeRecord): RechargeRecord {
-  const source = normalizeApiValue(input) as RechargeRecord;
+  const source = normalizeApiValue(input) as RechargeRecord & Record<string, unknown>;
+  const amountCents =
+    source.amountCents ??
+    source.totalCents ??
+    source.priceCents ??
+    (source.amount != null ? readNumber(source.amount) * 100 : undefined);
 
   return {
     id: source.id,
-    packageName: source.packageName ?? source.title ?? '充值到账',
-    title: source.title,
-    diamonds: readNumber(source.diamonds),
+    packageName: readString(source.packageName ?? source.packageTitle ?? source.title, '充值到账'),
+    title: readString(source.title),
+    diamonds: readNumber(source.diamonds ?? source.diamondAmount),
     amount: source.amount != null ? readNumber(source.amount) : undefined,
-    amountCents: source.amountCents != null ? readNumber(source.amountCents) : undefined,
-    createdAt: source.createdAt
+    amountCents: amountCents != null ? readNumber(amountCents) : undefined,
+    createdAt: readString(source.createdAt ?? source.paidAt)
   };
 }
 
@@ -422,40 +481,40 @@ export function normalizeBalanceOverview(input: BalanceOverview): BalanceOvervie
 }
 
 export function normalizeDiamondLedgerItem(input: DiamondLedgerItem): DiamondLedgerItem {
-  const source = normalizeApiValue(input) as DiamondLedgerItem;
+  const source = normalizeApiValue(input) as DiamondLedgerItem & Record<string, unknown>;
 
   return {
     id: String(source.id),
-    title: source.title,
+    title: readString(source.title ?? source.remark ?? source.description),
     change: readNumber(source.change ?? source.amount),
     amount: readNumber(source.amount ?? source.change),
     balanceAfter: source.balanceAfter != null ? readNumber(source.balanceAfter) : undefined,
-    createdAt: source.createdAt,
-    source: source.source
+    createdAt: readString(source.createdAt),
+    source: readString(source.source ?? source.type) as DiamondLedgerItem['source']
   };
 }
 
 export function normalizeAdRewardProfile(input: AdRewardProfile): AdRewardProfile {
-  const source = normalizeApiValue(input) as AdRewardProfile;
+  const source = normalizeApiValue(input) as AdRewardProfile & Record<string, unknown>;
 
   return {
-    adUnitId: readString(source.adUnitId),
-    rewardDiamonds: readNumber(source.rewardDiamonds),
-    dailyLimit: readNumber(source.dailyLimit),
-    todayClaimed: readNumber(source.todayClaimed),
-    isEnabled: readBoolean(source.isEnabled, true),
-    rules: readStringArray(source.rules)
+    adUnitId: readString(source.adUnitId ?? source.videoAdUnitId),
+    rewardDiamonds: readNumber(source.rewardDiamonds ?? source.diamonds),
+    dailyLimit: readNumber(source.dailyLimit ?? source.dailyMax),
+    todayClaimed: readNumber(source.todayClaimed ?? source.todayCount),
+    isEnabled: readBoolean(source.isEnabled ?? source.enabled, true),
+    rules: readStringArray(source.rules ?? source.rewardRules)
   };
 }
 
 export function normalizeInviteInfo(input: InviteInfo): InviteInfo {
-  const source = normalizeApiValue(input) as InviteInfo;
-  const rules = Array.isArray(source.rules) ? source.rules.filter((rule): rule is string => typeof rule === 'string') : [];
+  const source = normalizeApiValue(input) as InviteInfo & Record<string, unknown>;
+  const rules = readStringArray(source.rules ?? source.rewardRules);
 
   return {
-    inviteCode: readString(source.inviteCode),
-    inviteCount: readNumber(source.inviteCount),
-    rewardDiamonds: readNumber(source.rewardDiamonds),
+    inviteCode: readString(source.inviteCode ?? source.code ?? source.invitationCode),
+    inviteCount: readNumber(source.inviteCount ?? source.invitedCount),
+    rewardDiamonds: readNumber(source.rewardDiamonds ?? source.diamonds),
     rules
   };
 }

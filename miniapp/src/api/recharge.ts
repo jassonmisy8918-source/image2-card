@@ -35,6 +35,7 @@ export function extractPaymentParams(result: RechargeOrderResult): WechatPayment
 export function requestWechatPayment(params: WechatPaymentParams): Promise<void> {
   return new Promise((resolve, reject) => {
     uni.requestPayment({
+      provider: 'wxpay',
       timeStamp: params.timeStamp,
       nonceStr: params.nonceStr,
       package: params.package,

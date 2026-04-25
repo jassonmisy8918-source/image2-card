@@ -270,7 +270,6 @@ export function OrdersPage(): JSX.Element {
                 <Descriptions.Item label="金额">{formatCents(selected.amount_cents)}</Descriptions.Item>
                 <Descriptions.Item label="钻石">{selected.diamonds}</Descriptions.Item>
                 <Descriptions.Item label="状态">{statusTag(selected.status)}</Descriptions.Item>
-                <Descriptions.Item label="客户端 IP">{selected.client_ip ?? '-'}</Descriptions.Item>
               </Descriptions>
               <Descriptions title="支付与退款" column={1} bordered size="small">
                 <Descriptions.Item label="支付渠道">{selected.payment_channel ?? '-'}</Descriptions.Item>
@@ -279,10 +278,12 @@ export function OrdersPage(): JSX.Element {
                 <Descriptions.Item label="退款单号">{selected.refund_no ?? '-'}</Descriptions.Item>
                 <Descriptions.Item label="微信退款单号">{selected.wechat_refund_id ?? '-'}</Descriptions.Item>
                 <Descriptions.Item label="退款状态">{selected.refund_status ? statusTag(selected.refund_status) : '-'}</Descriptions.Item>
+                <Descriptions.Item label="退款回调状态">
+                  {selected.refund_notify_status ? statusTag(selected.refund_notify_status) : '-'}
+                </Descriptions.Item>
                 <Descriptions.Item label="退款原因">{selected.refund_reason ?? '-'}</Descriptions.Item>
               </Descriptions>
               <Descriptions title="时间信息" column={1} bordered size="small">
-                <Descriptions.Item label="过期时间">{formatDate(selected.expire_at)}</Descriptions.Item>
                 <Descriptions.Item label="支付时间">{formatDate(selected.paid_at)}</Descriptions.Item>
                 <Descriptions.Item label="关闭时间">{formatDate(selected.closed_at)}</Descriptions.Item>
                 <Descriptions.Item label="退款发起时间">{formatDate(selected.refund_requested_at)}</Descriptions.Item>
@@ -294,6 +295,9 @@ export function OrdersPage(): JSX.Element {
               {renderJsonBlock('关单 Payload', selected.close_payload)}
               {renderJsonBlock('退款 Payload', selected.refund_payload)}
               {renderJsonBlock('支付回调 Payload', selected.notify_payload)}
+              {renderJsonBlock('退款回调 Payload', selected.refund_notify_payload)}
+              {renderJsonBlock('支付回调失败 Payload', selected.notify_failure_payload)}
+              {renderJsonBlock('退款失败 Payload', selected.refund_failure_payload)}
             </Space>
           ) : null}
         </Drawer>

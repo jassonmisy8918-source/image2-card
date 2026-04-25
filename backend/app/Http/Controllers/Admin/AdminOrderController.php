@@ -309,13 +309,6 @@ class AdminOrderController extends Controller
         }
     }
 
-    private function perPage(Request $request): int
-    {
-        $perPage = (int) $request->query('per_page', 50);
-
-        return max(1, min($perPage, 200));
-    }
-
     private function recordPaymentOperationFailure(
         AdminOperationLogService $log,
         Request $request,

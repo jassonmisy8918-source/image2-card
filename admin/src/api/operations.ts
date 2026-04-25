@@ -116,12 +116,14 @@ function normalizeOrder(item: AdminOrder): AdminOrder {
     refund_status: pick<string | null>(record, 'refund_status', 'refundStatus'),
     refund_reason: pick<string | null>(record, 'refund_reason', 'refundReason'),
     refund_payload: pick<JsonValue | null>(record, 'refund_payload', 'refundPayload'),
+    refund_notify_payload: pick<JsonValue | null>(record, 'refund_notify_payload', 'refundNotifyPayload'),
+    refund_notify_status: pick<string | null>(record, 'refund_notify_status', 'refundNotifyStatus'),
+    notify_failure_payload: pick<JsonValue | null>(record, 'notify_failure_payload', 'notifyFailurePayload'),
+    refund_failure_payload: pick<JsonValue | null>(record, 'refund_failure_payload', 'refundFailurePayload'),
     paid_at: pick<string | null>(record, 'paid_at', 'paidAt'),
     closed_at: pick<string | null>(record, 'closed_at', 'closedAt'),
     refund_requested_at: pick<string | null>(record, 'refund_requested_at', 'refundRequestedAt'),
     refunded_at: pick<string | null>(record, 'refunded_at', 'refundedAt'),
-    expire_at: pick<string | null>(record, 'expire_at', 'expireAt'),
-    client_ip: pick<string | null>(record, 'client_ip', 'clientIp'),
     notify_payload: pick<JsonValue | null>(record, 'notify_payload', 'notifyPayload')
   };
 }
@@ -146,14 +148,13 @@ function normalizeGenerationTask(item: AdminGenerationTask): AdminGenerationTask
     ...item,
     image_type_id: pick<number | string | null>(record, 'image_type_id', 'imageTypeId'),
     image_type_name: pick<string | null>(record, 'image_type_name', 'imageTypeName'),
-    diamonds_cost: pick<number>(record, 'diamonds_cost', 'diamondsCost'),
+    diamonds_cost: pick<number>(record, 'diamonds_cost', 'diamondsCost', 'cost_diamonds', 'costDiamonds'),
     prompt: pick<string | null>(record, 'prompt', 'prompt_snapshot', 'promptSnapshot'),
     failure_reason: pick<string | null>(record, 'failure_reason', 'failureReason'),
     input_image_url: pick<string | null>(record, 'input_image_url', 'inputImageUrl'),
     result_images: pick<string[] | null>(record, 'result_images', 'resultImages'),
     input_payload: pick<JsonValue | null>(record, 'input_payload', 'inputPayload', 'request_payload', 'requestPayload'),
     response_payload: pick<JsonValue | null>(record, 'response_payload', 'responsePayload'),
-    refund_status: pick<string | null>(record, 'refund_status', 'refundStatus'),
     refunded_at: pick<string | null>(record, 'refunded_at', 'refundedAt'),
     completed_at: pick<string | null>(record, 'completed_at', 'completedAt', 'finished_at', 'finishedAt')
   };
@@ -180,6 +181,7 @@ function normalizeDiamondLedger(item: AdminDiamondLedger): AdminDiamondLedger {
 
   return {
     ...item,
+    balance_before: pick<number>(record, 'balance_before', 'balanceBefore'),
     balance_after: pick<number>(record, 'balance_after', 'balanceAfter'),
     source_type: pick<string | null>(record, 'source_type', 'sourceType'),
     source_id: pick<number | string | null>(record, 'source_id', 'sourceId'),
@@ -194,6 +196,7 @@ function normalizeAiCallLog(item: AdminAiCallLog): AdminAiCallLog {
     ...item,
     generation_task_id: pick<number | string | null>(record, 'generation_task_id', 'generationTaskId'),
     ai_provider_config_id: pick<number | string | null>(record, 'ai_provider_config_id', 'aiProviderConfigId'),
+    request_id: pick<string | null>(record, 'request_id', 'requestId'),
     provider_name: pick<string | null>(record, 'provider_name', 'providerName'),
     model: pick<string | null>(record, 'model'),
     endpoint_path: pick<string | null>(record, 'endpoint_path', 'endpointPath'),
@@ -320,6 +323,11 @@ export function fetchGenerationTasks(params?: AdminListQuery): Promise<Paginated
   return fetchPage<AdminGenerationTask>('/generation-tasks', params, normalizeGenerationTask);
 }
 
+export async function fetchGenerationTask(taskId: number | string): Promise<AdminGenerationTask> {
+  const response = await http.get<ApiEnvelope<{ task: AdminGenerationTask }>>(`/generation-tasks/${taskId}`);
+  return normalizeGenerationTask(response.data.data.task);
+}
+
 export async function retryGenerationTask(taskId: number | string): Promise<AdminGenerationTask> {
   const response = await http.post<ApiEnvelope<{ task: AdminGenerationTask }>>(`/generation-tasks/${taskId}/retry`);
   return normalizeGenerationTask(response.data.data.task);
@@ -334,6 +342,11 @@ export async function refundGenerationTask(taskId: number | string, reason?: str
 
 export function fetchUsers(params?: AdminListQuery): Promise<PaginatedData<AdminUser>> {
   return fetchPage<AdminUser>('/users', params, normalizeUser);
+}
+
+export async function fetchUser(userId: number | string): Promise<AdminUser> {
+  const response = await http.get<ApiEnvelope<{ user: AdminUser }>>(`/users/${userId}`);
+  return normalizeUser(response.data.data.user);
 }
 
 export async function adjustUserDiamonds(

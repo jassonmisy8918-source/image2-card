@@ -77,7 +77,16 @@ const latestTypes = ref<ImageType[]>([]);
 const user = useUserStore();
 const configStore = useConfigStore();
 const diamondUnit = computed(() => configStore.diamondUnit);
-const homeText = computed(() => configStore.config.home);
+const homeText = computed(() => ({
+  title: configStore.config.home.title,
+  heroTitle: configStore.config.home.hero_title,
+  heroSubtitle: configStore.config.home.hero_subtitle,
+  heroCta: configStore.config.home.hero_cta,
+  categoryTitle: configStore.config.home.category_title,
+  categoryAllText: configStore.config.home.category_all_text,
+  hotTitle: configStore.config.home.hot_title,
+  latestTitle: configStore.config.home.latest_title
+}));
 const balanceText = computed(() => `${user.balance?.diamonds ?? 0} ${diamondUnit.value}`);
 
 onMounted(async () => {

@@ -42,7 +42,7 @@ class AdminUserController extends Controller
 
         return $this->success($query
             ->latest()
-            ->paginate(50)
+            ->paginate($this->perPage($request))
             ->through(fn (User $user): array => $this->formatUser($user))
             ->toArray());
     }

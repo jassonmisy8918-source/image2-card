@@ -65,12 +65,14 @@ export interface AdminOrder {
   refund_status?: string | null;
   refund_reason?: string | null;
   refund_payload?: JsonValue | null;
+  refund_notify_payload?: JsonValue | null;
+  refund_notify_status?: string | null;
+  notify_failure_payload?: JsonValue | null;
+  refund_failure_payload?: JsonValue | null;
   paid_at?: string | null;
   closed_at?: string | null;
   refund_requested_at?: string | null;
   refunded_at?: string | null;
-  expire_at?: string | null;
-  client_ip?: string | null;
   notify_payload?: JsonValue | null;
   created_at?: string;
   updated_at?: string;
@@ -89,7 +91,6 @@ export interface AdminGenerationTask {
   result_images?: string[] | null;
   input_payload?: JsonValue | null;
   response_payload?: JsonValue | null;
-  refund_status?: string | null;
   refunded_at?: string | null;
   completed_at?: string | null;
   created_at?: string;
@@ -124,6 +125,7 @@ export interface AdminDiamondLedger {
   user_id: number | string;
   type: string;
   amount: number;
+  balance_before?: number;
   balance_after?: number;
   source_type?: string | null;
   source_id?: number | string | null;
@@ -149,6 +151,7 @@ export interface AdminAiCallLog {
   id: number | string;
   generation_task_id?: number | string | null;
   ai_provider_config_id?: number | string | null;
+  request_id?: string | null;
   provider_name?: string | null;
   model?: string | null;
   endpoint_path?: string | null;

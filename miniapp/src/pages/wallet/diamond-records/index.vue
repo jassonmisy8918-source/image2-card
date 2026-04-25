@@ -2,7 +2,7 @@
   <view class="page">
     <view class="page-hero">
       <text class="page-title">{{ configStore.config.records.wallet_title }}</text>
-      <text class="page-subtitle">充值、消费、奖励和退款都会记录在这里</text>
+      <text class="page-subtitle">{{ configStore.config.records.wallet_subtitle }}</text>
     </view>
 
     <view class="tabs">
@@ -12,11 +12,11 @@
     </view>
 
     <view v-if="loading" class="card section">
-      <text class="meta-text">流水加载中...</text>
+      <text class="meta-text">{{ configStore.config.records.loading_text }}</text>
     </view>
     <view v-else-if="errorText" class="section stack">
       <EmptyState :text="errorText" />
-      <button class="secondary-button" @tap="loadItems">重新加载</button>
+      <button class="secondary-button" @tap="loadItems">{{ configStore.config.records.reload_text }}</button>
     </view>
     <view v-else-if="filteredItems.length" class="stack section">
       <view v-for="item in filteredItems" :key="item.id" class="card">

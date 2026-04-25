@@ -1,26 +1,30 @@
 import { useEffect, useState } from 'react';
 
-import { Button, Form, Input, InputNumber, Space, Switch, Table, Tag, Typography, message } from 'antd';
+import { Button, Descriptions, Drawer, Form, Input, InputNumber, Select, Space, Switch, Table, Tag, Typography, message } from 'antd';
 
 import { getApiErrorMessage } from '@/api/http';
 import { fetchRechargePackages, saveRechargePackage } from '@/api/operations';
 import { PageCard } from '@/components/PageCard';
 import type { PaginatedData } from '@/types/api';
-import type { RechargePackage, RechargePackagePayload } from '@/types/operations';
+import type { AdminListQuery, RechargePackage, RechargePackagePayload } from '@/types/operations';
 
-import { createEmptyPage, formatCents } from './tableHelpers';
+import { copyJsonToClipboard, createEmptyPage, formatCents, formatDate } from './tableHelpers';
 
 export function RechargePackagesPage(): JSX.Element {
   const [form] = Form.useForm<RechargePackagePayload>();
+  const [filterForm] = Form.useForm<AdminListQuery>();
   const [page, setPage] = useState<PaginatedData<RechargePackage>>(createEmptyPage());
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [editing, setEditing] = useState<RechargePackage | null>(null);
+  const [selected, setSelected] = useState<RechargePackage | null>(null);
+
+  const getFilters = (): AdminListQuery => filterForm.getFieldsValue();
 
   const load = async (nextPage = 1, nextPageSize = page.per_page): Promise<void> => {
     setLoading(true);
     try {
-      setPage(await fetchRechargePackages({ page: nextPage, per_page: nextPageSize }));
+      setPage(await fetchRechargePackages({ ...getFilters(), page: nextPage, per_page: nextPageSize }));
     } catch (error) {
       message.error(getApiErrorMessage(error, '加载充值套餐失败'));
     } finally {
@@ -96,6 +100,20 @@ export function RechargePackagesPage(): JSX.Element {
     }
   };
 
+  const resetFilters = (): void => {
+    filterForm.resetFields();
+    void load(1, page.per_page);
+  };
+
+  const copyRecordJson = async (record: RechargePackage): Promise<void> => {
+    try {
+      await copyJsonToClipboard(record);
+      message.success('已复制充值套餐 JSON');
+    } catch (error) {
+      message.error(getApiErrorMessage(error, '复制充值套餐 JSON 失败'));
+    }
+  };
+
   return (
     <PageCard title="充值套餐管理" description="配置小程序充值页展示的钻石套餐、售价、赠送钻石、排序和启用状态。">
       <Space direction="vertical" size="large" style={{ width: '100%' }}>
@@ -147,6 +165,28 @@ export function RechargePackagesPage(): JSX.Element {
           </Space>
         </Form>
 
+        <Form form={filterForm} layout="inline" onFinish={() => void load(1)}>
+          <Form.Item name="keyword" label="关键词">
+            <Input allowClear placeholder="套餐名称 / 展示说明" />
+          </Form.Item>
+          <Form.Item name="status" label="状态">
+            <Select
+              allowClear
+              style={{ width: 140 }}
+              options={[
+                { label: '启用', value: 'enabled' },
+                { label: '停用', value: 'disabled' }
+              ]}
+            />
+          </Form.Item>
+          <Space>
+            <Button type="primary" htmlType="submit">
+              查询
+            </Button>
+            <Button onClick={resetFilters}>重置</Button>
+          </Space>
+        </Form>
+
         <Table
           loading={loading}
           rowKey="id"
@@ -180,13 +220,48 @@ export function RechargePackagesPage(): JSX.Element {
             {
               title: '操作',
               render: (_, record) => (
-                <Button size="small" onClick={() => startEdit(record)}>
-                  编辑
-                </Button>
+                <Space>
+                  <Button size="small" onClick={() => setSelected(record)}>
+                    详情
+                  </Button>
+                  <Button size="small" onClick={() => void copyRecordJson(record)}>
+                    复制 JSON
+                  </Button>
+                  <Button size="small" onClick={() => startEdit(record)}>
+                    编辑
+                  </Button>
+                </Space>
               )
             }
           ]}
         />
+
+        <Drawer
+          title="充值套餐详情"
+          open={Boolean(selected)}
+          width={520}
+          onClose={() => setSelected(null)}
+          extra={selected ? <Button onClick={() => void copyRecordJson(selected)}>复制 JSON</Button> : null}
+        >
+          {selected ? (
+            <Descriptions column={1} bordered size="small">
+              <Descriptions.Item label="套餐 ID">{selected.id}</Descriptions.Item>
+              <Descriptions.Item label="名称">{selected.name}</Descriptions.Item>
+              <Descriptions.Item label="基础钻石">{selected.diamonds}</Descriptions.Item>
+              <Descriptions.Item label="赠送钻石">{selected.bonus_diamonds ?? 0}</Descriptions.Item>
+              <Descriptions.Item label="合计钻石">{selected.total_diamonds ?? selected.diamonds + (selected.bonus_diamonds ?? 0)}</Descriptions.Item>
+              <Descriptions.Item label="售价">{formatCents(selected.price_cents)}</Descriptions.Item>
+              <Descriptions.Item label="展示说明">{selected.description ?? '-'}</Descriptions.Item>
+              <Descriptions.Item label="角标文案">{selected.badge_text ?? '-'}</Descriptions.Item>
+              <Descriptions.Item label="状态">
+                <Tag color={selected.is_enabled ? 'success' : 'default'}>{selected.is_enabled ? '启用' : '停用'}</Tag>
+              </Descriptions.Item>
+              <Descriptions.Item label="排序">{selected.sort_order ?? 0}</Descriptions.Item>
+              <Descriptions.Item label="创建时间">{formatDate(selected.created_at)}</Descriptions.Item>
+              <Descriptions.Item label="更新时间">{formatDate(selected.updated_at)}</Descriptions.Item>
+            </Descriptions>
+          ) : null}
+        </Drawer>
       </Space>
     </PageCard>
   );

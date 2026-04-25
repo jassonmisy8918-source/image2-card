@@ -56,6 +56,12 @@ export interface MiniappFeaturesRuntimeConfig {
 export interface MiniappRechargeRuntimeConfig {
   title: string;
   subtitle: string;
+  balance_subtitle: string;
+  balance_loading_text: string;
+  balance_unavailable_text: string;
+  payment_title: string;
+  payment_security_text: string;
+  records_button_text: string;
   pay_button_text: string;
   payment_method_text: string;
 }
@@ -63,6 +69,9 @@ export interface MiniappRechargeRuntimeConfig {
 export interface MiniappRewardRuntimeConfig {
   ad_title: string;
   ad_subtitle: string;
+  video_title: string;
+  rules_title: string;
+  backend_config_badge: string;
   watch_button_text: string;
   claim_success_text: string;
 }
@@ -70,23 +79,52 @@ export interface MiniappRewardRuntimeConfig {
 export interface MiniappInviteRuntimeConfig {
   title: string;
   subtitle: string;
+  code_label: string;
   copy_button_text: string;
   rules_title: string;
+  records_title: string;
 }
 
 export interface MiniappResultRuntimeConfig {
   title: string;
+  detail_title: string;
+  no_images_text: string;
   save_button_text: string;
   share_button_text: string;
   regenerate_button_text: string;
+  task_list_button_text: string;
+  retry_button_text: string;
+  back_history_text: string;
 }
 
 export interface MiniappRecordsRuntimeConfig {
+  history_title: string;
+  history_subtitle: string;
   orders_title: string;
+  orders_subtitle: string;
   wallet_title: string;
+  wallet_subtitle: string;
   recharge_title: string;
+  recharge_subtitle: string;
   reward_title: string;
+  loading_text: string;
+  reload_text: string;
   empty_text: string;
+}
+
+export interface MiniappProfileRuntimeConfig {
+  balance_title: string;
+  recharge_button_text: string;
+  service_title: string;
+  invite_banner_title: string;
+  invite_banner_cta: string;
+  invite_banner_loading_text: string;
+  menu_generation_history: string;
+  menu_orders: string;
+  menu_recharge_records: string;
+  menu_ad_rewards: string;
+  menu_invite: string;
+  menu_wallet: string;
 }
 
 export interface MiniappRuntimeConfig {
@@ -104,6 +142,7 @@ export interface MiniappRuntimeConfig {
   invite: MiniappInviteRuntimeConfig;
   result: MiniappResultRuntimeConfig;
   records: MiniappRecordsRuntimeConfig;
+  profile: MiniappProfileRuntimeConfig;
 }
 
 export interface MiniappRuntimeConfigPatch {
@@ -121,6 +160,7 @@ export interface MiniappRuntimeConfigPatch {
   invite?: Partial<MiniappInviteRuntimeConfig>;
   result?: Partial<MiniappResultRuntimeConfig>;
   records?: Partial<MiniappRecordsRuntimeConfig>;
+  profile?: Partial<MiniappProfileRuntimeConfig>;
 }
 
 export interface MiniappConfigResponse {

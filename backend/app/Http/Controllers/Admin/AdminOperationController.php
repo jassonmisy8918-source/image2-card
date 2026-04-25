@@ -13,6 +13,7 @@ use App\Models\RewardRecord;
 use App\Services\AdminOperationLogService;
 use App\Services\DiamondService;
 use App\Services\GenerationService;
+use App\Support\ApiContract;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -322,28 +323,9 @@ class AdminOperationController extends Controller
         }
     }
 
-    private function perPage(Request $request): int
-    {
-        $perPage = (int) $request->query('per_page', 50);
-
-        return max(1, min($perPage, 200));
-    }
-
     private function formatGenerationTask(GenerationTask $task): array
     {
-        $data = $task->toArray();
-        $imageType = $task->relationLoaded('imageType') ? $task->imageType : null;
-        $upload = $task->relationLoaded('upload') ? $task->upload : null;
-        $generatedImages = $task->relationLoaded('generatedImages') ? $task->generatedImages : collect();
-
-        return array_merge($data, [
-            'image_type_name' => $imageType?->name,
-            'prompt' => $task->prompt_snapshot,
-            'input_payload' => $task->request_payload,
-            'input_image_url' => $upload?->url,
-            'result_images' => $generatedImages->pluck('url')->values()->all(),
-            'completed_at' => $task->finished_at?->toIso8601String(),
-        ]);
+        return ApiContract::generationTask($task);
     }
 
     private function formatRewardRecord(RewardRecord $record): array

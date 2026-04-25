@@ -6,6 +6,7 @@ namespace App\Http\Controllers;
 
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Foundation\Validation\ValidatesRequests;
+use Illuminate\Http\Request;
 use Illuminate\Routing\Controller as BaseController;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -30,6 +31,21 @@ class Controller extends BaseController
             'message' => $message,
             'data' => $data,
         ];
+    }
+
+    protected function perPage(Request $request, int $default = 50, int $max = 200): int
+    {
+        $raw = $request->query('per_page');
+        if ($raw === null) {
+            $raw = $request->query('page_size');
+        }
+        if ($raw === null) {
+            $raw = $request->query('pageSize', $default);
+        }
+
+        $perPage = is_numeric($raw) ? (int) $raw : $default;
+
+        return max(1, min($perPage, $max));
     }
 
     /**

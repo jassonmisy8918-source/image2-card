@@ -9,6 +9,7 @@ use App\Models\RechargePackage;
 use App\Services\WechatPayService;
 use App\Support\ApiContract;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 
 class RechargeController extends Controller
 {
@@ -28,13 +29,20 @@ class RechargeController extends Controller
     public function store(Request $request, WechatPayService $pay): array
     {
         $data = $request->validate([
-            'package_id' => ['required', 'integer'],
+            'package_id' => ['nullable', 'integer'],
+            'packageId' => ['nullable', 'integer'],
         ]);
 
-        $package = RechargePackage::query()->findOrFail($data['package_id']);
+        $packageId = $data['package_id'] ?? $data['packageId'] ?? null;
+        if ($packageId === null) {
+            throw ValidationException::withMessages([
+                'package_id' => 'The package_id field is required.',
+            ]);
+        }
+
+        $package = RechargePackage::query()->findOrFail($packageId);
 
         return $this->accepted($pay->createRechargePayment($request->user(), $package));
     }
-
 }
 

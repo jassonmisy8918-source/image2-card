@@ -8,7 +8,7 @@ import { PageCard } from '@/components/PageCard';
 import type { PaginatedData } from '@/types/api';
 import type { AdminAiCallLog, AdminListQuery } from '@/types/operations';
 
-import { createEmptyPage, formatDate, renderJsonPreview, statusTag } from './tableHelpers';
+import { copyJsonToClipboard, createEmptyPage, formatDate, renderJsonPreview, statusTag } from './tableHelpers';
 
 export function AiCallLogsPage(): JSX.Element {
   const [form] = Form.useForm<AdminListQuery>();
@@ -36,6 +36,15 @@ export function AiCallLogsPage(): JSX.Element {
   const resetFilters = (): void => {
     form.resetFields();
     void load(1, page.per_page);
+  };
+
+  const copyRecordJson = async (record: AdminAiCallLog): Promise<void> => {
+    try {
+      await copyJsonToClipboard(record);
+      message.success('已复制 AI 调用日志 JSON');
+    } catch (error) {
+      message.error(getApiErrorMessage(error, '复制 AI 调用日志 JSON 失败'));
+    }
   };
 
   return (
@@ -86,6 +95,7 @@ export function AiCallLogsPage(): JSX.Element {
           }}
           columns={[
             { title: 'ID', dataIndex: 'id', width: 90 },
+            { title: '请求 ID', dataIndex: 'request_id', render: (value) => value ?? '-' },
             { title: '任务', dataIndex: 'generation_task_id', render: (value) => value ?? '-' },
             { title: 'Provider', dataIndex: 'provider_name', render: (value, record) => value ?? record.ai_provider_config_id ?? '-' },
             { title: '模型', dataIndex: 'model', render: (value) => value ?? '-' },
@@ -97,19 +107,31 @@ export function AiCallLogsPage(): JSX.Element {
             {
               title: '操作',
               render: (_, record) => (
-                <Button size="small" onClick={() => setSelected(record)}>
-                  详情
-                </Button>
+                <Space>
+                  <Button size="small" onClick={() => setSelected(record)}>
+                    详情
+                  </Button>
+                  <Button size="small" onClick={() => void copyRecordJson(record)}>
+                    复制 JSON
+                  </Button>
+                </Space>
               )
             }
           ]}
         />
 
-        <Drawer title="AI 调用详情" open={Boolean(selected)} width={720} onClose={() => setSelected(null)}>
+        <Drawer
+          title="AI 调用详情"
+          open={Boolean(selected)}
+          width={720}
+          onClose={() => setSelected(null)}
+          extra={selected ? <Button onClick={() => void copyRecordJson(selected)}>复制 JSON</Button> : null}
+        >
           {selected ? (
             <Space direction="vertical" size="large" style={{ width: '100%' }}>
               <Descriptions column={1} bordered size="small">
                 <Descriptions.Item label="日志 ID">{selected.id}</Descriptions.Item>
+                <Descriptions.Item label="请求 ID">{selected.request_id ?? '-'}</Descriptions.Item>
                 <Descriptions.Item label="任务 ID">{selected.generation_task_id ?? '-'}</Descriptions.Item>
                 <Descriptions.Item label="Provider">{selected.provider_name ?? selected.ai_provider_config_id ?? '-'}</Descriptions.Item>
                 <Descriptions.Item label="模型">{selected.model ?? '-'}</Descriptions.Item>

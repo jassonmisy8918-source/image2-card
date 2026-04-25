@@ -3,27 +3,28 @@ import { useEffect, useState } from 'react';
 import { Button, Descriptions, Drawer, Form, Input, InputNumber, Modal, Select, Space, Table, message } from 'antd';
 
 import { getApiErrorMessage } from '@/api/http';
-import { adjustUserDiamonds, fetchUsers } from '@/api/operations';
+import { adjustUserDiamonds, fetchUser, fetchUsers } from '@/api/operations';
 import { PageCard } from '@/components/PageCard';
 import type { PaginatedData } from '@/types/api';
 import type { AdminListQuery, AdminUser, DiamondAdjustmentPayload } from '@/types/operations';
 
-import { createEmptyPage, formatDate, statusTag } from './tableHelpers';
+import { copyJsonToClipboard, createEmptyPage, formatDate, statusTag } from './tableHelpers';
 
 export function UsersPage(): JSX.Element {
   const [filterForm] = Form.useForm<AdminListQuery>();
   const [adjustForm] = Form.useForm<DiamondAdjustmentPayload>();
   const [page, setPage] = useState<PaginatedData<AdminUser>>(createEmptyPage());
   const [loading, setLoading] = useState(false);
+  const [detailLoading, setDetailLoading] = useState(false);
   const [selected, setSelected] = useState<AdminUser | null>(null);
   const [adjustTarget, setAdjustTarget] = useState<AdminUser | null>(null);
 
   const getFilters = (): AdminListQuery => filterForm.getFieldsValue();
 
-  const load = async (nextPage = 1, nextPageSize = page.per_page): Promise<void> => {
+  const load = async (nextPage = 1): Promise<void> => {
     setLoading(true);
     try {
-      setPage(await fetchUsers({ ...getFilters(), page: nextPage, per_page: nextPageSize }));
+      setPage(await fetchUsers({ ...getFilters(), page: nextPage }));
     } catch (error) {
       message.error(getApiErrorMessage(error, '加载用户列表失败'));
     } finally {
@@ -37,7 +38,29 @@ export function UsersPage(): JSX.Element {
 
   const resetFilters = (): void => {
     filterForm.resetFields();
-    void load(1, page.per_page);
+    void load(1);
+  };
+
+  const openUserDetail = async (record: AdminUser): Promise<void> => {
+    setSelected(record);
+    setDetailLoading(true);
+
+    try {
+      setSelected(await fetchUser(record.id));
+    } catch (error) {
+      message.error(getApiErrorMessage(error, '加载用户详情失败'));
+    } finally {
+      setDetailLoading(false);
+    }
+  };
+
+  const copyRecordJson = async (record: AdminUser): Promise<void> => {
+    try {
+      await copyJsonToClipboard(record);
+      message.success('已复制用户 JSON');
+    } catch (error) {
+      message.error(getApiErrorMessage(error, '复制用户 JSON 失败'));
+    }
   };
 
   const submitAdjustment = async (): Promise<void> => {
@@ -101,8 +124,8 @@ export function UsersPage(): JSX.Element {
             current: page.current_page,
             total: page.total,
             pageSize: page.per_page,
-            showSizeChanger: true,
-            onChange: (nextPage, nextPageSize) => void load(nextPage, nextPageSize)
+            showSizeChanger: false,
+            onChange: (nextPage) => void load(nextPage)
           }}
           columns={[
             { title: 'ID', dataIndex: 'id', width: 90 },
@@ -117,8 +140,11 @@ export function UsersPage(): JSX.Element {
               title: '操作',
               render: (_, record) => (
                 <Space>
-                  <Button size="small" onClick={() => setSelected(record)}>
+                  <Button size="small" onClick={() => void openUserDetail(record)}>
                     详情
+                  </Button>
+                  <Button size="small" onClick={() => void copyRecordJson(record)}>
+                    复制 JSON
                   </Button>
                   <Button size="small" onClick={() => setAdjustTarget(record)}>
                     调整钻石
@@ -129,7 +155,20 @@ export function UsersPage(): JSX.Element {
           ]}
         />
 
-        <Drawer title="用户详情" open={Boolean(selected)} width={520} onClose={() => setSelected(null)}>
+        <Drawer
+          title="用户详情"
+          open={Boolean(selected)}
+          width={520}
+          onClose={() => setSelected(null)}
+          extra={selected ? (
+            <Space>
+              <Button loading={detailLoading} onClick={() => void openUserDetail(selected)}>
+                刷新详情
+              </Button>
+              <Button onClick={() => void copyRecordJson(selected)}>复制 JSON</Button>
+            </Space>
+          ) : null}
+        >
           {selected ? (
             <Descriptions column={1} bordered size="small">
               <Descriptions.Item label="用户 ID">{selected.id}</Descriptions.Item>

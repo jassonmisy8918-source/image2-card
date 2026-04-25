@@ -6,6 +6,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\DiamondLedger;
+use App\Support\ApiContract;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -103,17 +104,11 @@ class AdminLedgerController extends Controller
 
     private function formatLedger(DiamondLedger $ledger): array
     {
-        return array_merge($ledger->toArray(), [
+        return array_merge(ApiContract::diamondLedger($ledger), [
             'operator_id' => null,
             'operatorId' => null,
         ]);
     }
 
-    private function perPage(Request $request): int
-    {
-        $perPage = (int) $request->query('per_page', 50);
-
-        return max(1, min($perPage, 200));
-    }
 }
 

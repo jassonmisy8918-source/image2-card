@@ -321,3 +321,37 @@ Known remaining gaps:
 - Real WeChat Pay payment notify, refund notify, refund query, close order, platform certificate, COS upload, AI generation, and ad reward flows still need server/sandbox validation.
 - Admin and miniapp UI flows have not been browser/DevTools tested in this pass.
 - Export endpoints currently return CSV capped at 5000 rows per request; if larger exports are needed, move to queued export jobs later.
+
+## 2026-04-25 Integrated update: P2 API contract alignment
+
+This pass continued feature completion after commit `c6964c5`, using three native subagents for backend, admin, and miniapp lanes. It still did not start Docker, run PHP tests, or use real WeChat/COS/AI/ad data.
+
+- Backend pagination now uses configurable `per_page`, `page_size`, or `pageSize` with caps instead of hardcoded list sizes across admin catalog/user endpoints, miniapp image types, and miniapp `me/*` record endpoints.
+- Miniapp record APIs now support useful filters such as status, type, source type, package ID, image type ID, and date ranges where applicable.
+- Backend response contracts now include more snake_case/camelCase aliases for recharge packages, payment orders, generation tasks, diamond ledgers, ad rewards, invite rewards, and payment params.
+- Backend miniapp-facing default titles for reward and diamond ledger rows were switched to Chinese fallback text to avoid English UI leakage.
+- Admin operations pages now consume existing backend detail endpoints for generation tasks and users, remove fields the backend does not provide, and show refund notify/failure payloads where available.
+- Admin AI logs, recharge packages, generation tasks, users, orders, and diamond ledgers now have tighter JSON copy/detail handling without adding front-end-only fake export endpoints.
+- Miniapp runtime config normalization now accepts both snake_case and camelCase keys and keeps Figma-required Chinese copy fallbacks for result, profile, recharge, reward, invite, history, order, and wallet pages.
+- Miniapp template detail to create flow now has a storage-backed tab jump handoff so selected templates reach the create tab reliably.
+
+Current non-Docker verification:
+
+```powershell
+git diff --check -- . ':!.omx'
+$files = git diff --name-only -- . ':!.omx'; foreach ($file in $files) { if (Test-Path -LiteralPath $file -PathType Leaf) { Select-String -LiteralPath $file -Pattern '<<<<<<<|=======|>>>>>>>' } }
+Get-ChildItem -Path .\backend\app,.\backend\routes -Recurse -Filter *.php | Select-String -Pattern 'paginate\([0-9]'
+where.exe php
+```
+
+Additional file-level diagnostics:
+
+- Admin key files: `operations.ts`, `GenerationTasksPage.tsx`, `RechargePackagesPage.tsx`, and `UsersPage.tsx` reported `diagnosticCount=0` through OMX code-intel.
+- Miniapp key files: `normalize.ts` and `stores/config.ts` reported `diagnosticCount=0` through OMX code-intel.
+- Miniapp lane also reported `npm run typecheck` passed before integration.
+
+Known remaining gaps:
+
+- Local PHP is still unavailable, so PHP syntax checks, Laravel route loading, migrations, and PHPUnit remain deferred.
+- Browser UI checks, WeChat DevTools checks, payment/refund callbacks, COS, AI, and ad reward real flows remain deferred to the server validation phase.
+- Admin still intentionally does not expose fake exports for generation tasks, AI logs, users, or recharge packages until backend exports are explicitly implemented.

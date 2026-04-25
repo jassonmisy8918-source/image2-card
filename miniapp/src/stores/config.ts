@@ -7,6 +7,7 @@ import type {
   MiniappHomeRuntimeConfig,
   MiniappInviteRuntimeConfig,
   MiniappLoginRuntimeConfig,
+  MiniappProfileRuntimeConfig,
   MiniappRechargeRuntimeConfig,
   MiniappRecordsRuntimeConfig,
   MiniappResultRuntimeConfig,
@@ -72,33 +73,70 @@ export const defaultMiniappConfig: MiniappRuntimeConfig = {
   recharge: {
     title: '充值中心',
     subtitle: '选择套餐后使用微信支付完成充值',
+    balance_subtitle: '当前钻石余额',
+    balance_loading_text: '余额加载中...',
+    balance_unavailable_text: '余额暂不可用',
+    payment_title: '支付方式',
+    payment_security_text: '支付参数由后端返回，小程序不保存微信支付密钥。',
+    records_button_text: '查看记录',
     pay_button_text: '立即支付',
     payment_method_text: '微信支付'
   },
   reward: {
     ad_title: '看广告领钻石',
     ad_subtitle: '观看完整激励视频后领取钻石奖励',
+    video_title: '激励视频',
+    rules_title: '奖励规则',
+    backend_config_badge: '后端配置',
     watch_button_text: '立即观看',
     claim_success_text: '奖励已发放'
   },
   invite: {
     title: '邀请好友',
     subtitle: '复制邀请码分享给好友，好友注册后获得奖励',
+    code_label: '我的邀请码',
     copy_button_text: '复制邀请码',
-    rules_title: '邀请奖励规则'
+    rules_title: '邀请奖励规则',
+    records_title: '邀请奖励记录'
   },
   result: {
     title: '生成结果',
+    detail_title: '任务详情',
+    no_images_text: '生成完成，但后端暂未返回图片地址',
     save_button_text: '保存图片',
     share_button_text: '分享',
-    regenerate_button_text: '再来一张'
+    regenerate_button_text: '再来一张',
+    task_list_button_text: '查看任务列表',
+    retry_button_text: '重新生成',
+    back_history_text: '返回任务列表'
   },
   records: {
+    history_title: '任务',
+    history_subtitle: '查看生成进度和历史结果',
     orders_title: '订单记录',
+    orders_subtitle: '查看充值订单状态和支付结果',
     wallet_title: '钻石流水',
+    wallet_subtitle: '充值、消费、奖励和退款都会记录在这里',
     recharge_title: '充值记录',
+    recharge_subtitle: '所有成功到账的充值记录',
     reward_title: '奖励记录',
+    loading_text: '记录加载中...',
+    reload_text: '重新加载',
     empty_text: '暂无记录'
+  },
+  profile: {
+    balance_title: '钻石余额',
+    recharge_button_text: '充值',
+    service_title: '我的服务',
+    invite_banner_title: '邀请好友得钻石',
+    invite_banner_cta: '去邀请',
+    invite_banner_loading_text: '邀请奖励加载中',
+    menu_generation_history: '生成历史',
+    menu_orders: '订单记录',
+    menu_recharge_records: '充值记录',
+    menu_ad_rewards: '广告奖励',
+    menu_invite: '邀请好友',
+    menu_wallet: '钻石流水'
   }
 };
 
@@ -159,6 +197,7 @@ export function normalizeMiniappConfig(input?: MiniappRuntimeConfigPatch | null)
   const invite = objectValue<MiniappInviteRuntimeConfig>(source.invite);
   const result = objectValue<MiniappResultRuntimeConfig>(source.result);
   const records = objectValue<MiniappRecordsRuntimeConfig>(source.records);
+  const profile = objectValue<MiniappProfileRuntimeConfig>(source.profile);
 
   return {
     app_name: stringField(source, 'app_name', defaultMiniappConfig.app_name),
@@ -214,33 +253,70 @@ export function normalizeMiniappConfig(input?: MiniappRuntimeConfigPatch | null)
     recharge: {
       title: stringField(recharge, 'title', defaultMiniappConfig.recharge.title),
       subtitle: stringField(recharge, 'subtitle', defaultMiniappConfig.recharge.subtitle),
+      balance_subtitle: stringField(recharge, 'balance_subtitle', defaultMiniappConfig.recharge.balance_subtitle),
+      balance_loading_text: stringField(recharge, 'balance_loading_text', defaultMiniappConfig.recharge.balance_loading_text),
+      balance_unavailable_text: stringField(recharge, 'balance_unavailable_text', defaultMiniappConfig.recharge.balance_unavailable_text),
+      payment_title: stringField(recharge, 'payment_title', defaultMiniappConfig.recharge.payment_title),
+      payment_security_text: stringField(recharge, 'payment_security_text', defaultMiniappConfig.recharge.payment_security_text),
+      records_button_text: stringField(recharge, 'records_button_text', defaultMiniappConfig.recharge.records_button_text),
       pay_button_text: stringField(recharge, 'pay_button_text', defaultMiniappConfig.recharge.pay_button_text),
       payment_method_text: stringField(recharge, 'payment_method_text', defaultMiniappConfig.recharge.payment_method_text)
     },
     reward: {
       ad_title: stringField(reward, 'ad_title', defaultMiniappConfig.reward.ad_title),
       ad_subtitle: stringField(reward, 'ad_subtitle', defaultMiniappConfig.reward.ad_subtitle),
+      video_title: stringField(reward, 'video_title', defaultMiniappConfig.reward.video_title),
+      rules_title: stringField(reward, 'rules_title', defaultMiniappConfig.reward.rules_title),
+      backend_config_badge: stringField(reward, 'backend_config_badge', defaultMiniappConfig.reward.backend_config_badge),
       watch_button_text: stringField(reward, 'watch_button_text', defaultMiniappConfig.reward.watch_button_text),
       claim_success_text: stringField(reward, 'claim_success_text', defaultMiniappConfig.reward.claim_success_text)
     },
     invite: {
       title: stringField(invite, 'title', defaultMiniappConfig.invite.title),
       subtitle: stringField(invite, 'subtitle', defaultMiniappConfig.invite.subtitle),
+      code_label: stringField(invite, 'code_label', defaultMiniappConfig.invite.code_label),
       copy_button_text: stringField(invite, 'copy_button_text', defaultMiniappConfig.invite.copy_button_text),
-      rules_title: stringField(invite, 'rules_title', defaultMiniappConfig.invite.rules_title)
+      rules_title: stringField(invite, 'rules_title', defaultMiniappConfig.invite.rules_title),
+      records_title: stringField(invite, 'records_title', defaultMiniappConfig.invite.records_title)
     },
     result: {
       title: stringField(result, 'title', defaultMiniappConfig.result.title),
+      detail_title: stringField(result, 'detail_title', defaultMiniappConfig.result.detail_title),
+      no_images_text: stringField(result, 'no_images_text', defaultMiniappConfig.result.no_images_text),
       save_button_text: stringField(result, 'save_button_text', defaultMiniappConfig.result.save_button_text),
       share_button_text: stringField(result, 'share_button_text', defaultMiniappConfig.result.share_button_text),
-      regenerate_button_text: stringField(result, 'regenerate_button_text', defaultMiniappConfig.result.regenerate_button_text)
+      regenerate_button_text: stringField(result, 'regenerate_button_text', defaultMiniappConfig.result.regenerate_button_text),
+      task_list_button_text: stringField(result, 'task_list_button_text', defaultMiniappConfig.result.task_list_button_text),
+      retry_button_text: stringField(result, 'retry_button_text', defaultMiniappConfig.result.retry_button_text),
+      back_history_text: stringField(result, 'back_history_text', defaultMiniappConfig.result.back_history_text)
     },
     records: {
+      history_title: stringField(records, 'history_title', defaultMiniappConfig.records.history_title),
+      history_subtitle: stringField(records, 'history_subtitle', defaultMiniappConfig.records.history_subtitle),
       orders_title: stringField(records, 'orders_title', defaultMiniappConfig.records.orders_title),
+      orders_subtitle: stringField(records, 'orders_subtitle', defaultMiniappConfig.records.orders_subtitle),
       wallet_title: stringField(records, 'wallet_title', defaultMiniappConfig.records.wallet_title),
+      wallet_subtitle: stringField(records, 'wallet_subtitle', defaultMiniappConfig.records.wallet_subtitle),
       recharge_title: stringField(records, 'recharge_title', defaultMiniappConfig.records.recharge_title),
+      recharge_subtitle: stringField(records, 'recharge_subtitle', defaultMiniappConfig.records.recharge_subtitle),
       reward_title: stringField(records, 'reward_title', defaultMiniappConfig.records.reward_title),
+      loading_text: stringField(records, 'loading_text', defaultMiniappConfig.records.loading_text),
+      reload_text: stringField(records, 'reload_text', defaultMiniappConfig.records.reload_text),
       empty_text: stringField(records, 'empty_text', defaultMiniappConfig.records.empty_text)
+    },
+    profile: {
+      balance_title: stringField(profile, 'balance_title', defaultMiniappConfig.profile.balance_title),
+      recharge_button_text: stringField(profile, 'recharge_button_text', defaultMiniappConfig.profile.recharge_button_text),
+      service_title: stringField(profile, 'service_title', defaultMiniappConfig.profile.service_title),
+      invite_banner_title: stringField(profile, 'invite_banner_title', defaultMiniappConfig.profile.invite_banner_title),
+      invite_banner_cta: stringField(profile, 'invite_banner_cta', defaultMiniappConfig.profile.invite_banner_cta),
+      invite_banner_loading_text: stringField(profile, 'invite_banner_loading_text', defaultMiniappConfig.profile.invite_banner_loading_text),
+      menu_generation_history: stringField(profile, 'menu_generation_history', defaultMiniappConfig.profile.menu_generation_history),
+      menu_orders: stringField(profile, 'menu_orders', defaultMiniappConfig.profile.menu_orders),
+      menu_recharge_records: stringField(profile, 'menu_recharge_records', defaultMiniappConfig.profile.menu_recharge_records),
+      menu_ad_rewards: stringField(profile, 'menu_ad_rewards', defaultMiniappConfig.profile.menu_ad_rewards),
+      menu_invite: stringField(profile, 'menu_invite', defaultMiniappConfig.profile.menu_invite),
+      menu_wallet: stringField(profile, 'menu_wallet', defaultMiniappConfig.profile.menu_wallet)
     }
   };
 }

@@ -14,7 +14,7 @@
         <button class="secondary-button" @tap="loadInviteInfo">重新加载邀请资料</button>
       </view>
       <template v-else>
-        <text class="meta-text">我的邀请码</text>
+        <text class="meta-text">{{ configStore.config.invite.code_label }}</text>
         <text class="invite-code">{{ inviteCode }}</text>
         <button class="primary-button" :disabled="!hasInviteCode" @tap="copyInviteCode">
           {{ configStore.config.invite.copy_button_text }}
@@ -31,13 +31,13 @@
     </view>
 
     <view class="section stack">
-      <text class="section-title">邀请奖励记录</text>
+      <text class="section-title">{{ configStore.config.invite.records_title }}</text>
       <view v-if="loading" class="card">
-        <text class="meta-text">邀请记录加载中...</text>
+        <text class="meta-text">{{ configStore.config.records.loading_text }}</text>
       </view>
       <view v-else-if="recordsError" class="stack">
         <EmptyState :text="recordsError" />
-        <button class="secondary-button" @tap="loadRecords">重新加载记录</button>
+        <button class="secondary-button" @tap="loadRecords">{{ configStore.config.records.reload_text }}</button>
       </view>
       <template v-else>
         <view v-for="item in items" :key="item.id" class="card">

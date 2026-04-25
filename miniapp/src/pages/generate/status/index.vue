@@ -16,11 +16,11 @@
       <button class="secondary-button" :loading="loading" :disabled="loading || !taskId" @tap="refresh">
         {{ configStore.config.status.refresh_text }}
       </button>
-      <button class="secondary-button" @tap="goHistory">查看任务列表</button>
+      <button class="secondary-button" @tap="goHistory">{{ configStore.config.result.task_list_button_text }}</button>
     </view>
 
     <view class="section card stack">
-      <text class="section-title detail-title">任务详情</text>
+      <text class="section-title detail-title">{{ configStore.config.result.detail_title }}</text>
       <view v-if="loading" class="state-block">
         <text class="meta-text">任务加载中...</text>
       </view>
@@ -49,25 +49,27 @@
           @tap="preview(url)"
         />
       </view>
-      <EmptyState v-else text="生成完成，但后端暂未返回图片地址" />
+      <EmptyState v-else :text="configStore.config.result.no_images_text" />
 
       <view class="action-grid">
         <button class="primary-button" @tap="saveImages">{{ configStore.config.result.save_button_text }}</button>
         <button class="secondary-button" open-type="share">{{ configStore.config.result.share_button_text }}</button>
         <button class="secondary-button" @tap="regenerate">{{ configStore.config.result.regenerate_button_text }}</button>
-        <button class="secondary-button" @tap="goHistory">查看任务列表</button>
+        <button class="secondary-button" @tap="goHistory">{{ configStore.config.result.task_list_button_text }}</button>
       </view>
     </view>
 
     <view v-else-if="showRetrySection" class="section stack">
-      <button class="primary-button" :loading="retrying" :disabled="!canRetry" @tap="retryTask">重新生成</button>
-      <button class="secondary-button" @tap="goHistory">返回任务列表</button>
+      <button class="primary-button" :loading="retrying" :disabled="!canRetry" @tap="retryTask">
+        {{ configStore.config.result.retry_button_text }}
+      </button>
+      <button class="secondary-button" @tap="goHistory">{{ configStore.config.result.back_history_text }}</button>
       <text class="meta-text">失败任务可直接重试，系统会创建新的生成任务。</text>
     </view>
     <view v-else class="section card stack">
       <text class="title-sm">{{ waitingTitle }}</text>
       <text class="meta-text">{{ waitingDescription }}</text>
-      <button class="secondary-button compact-button" @tap="goHistory">返回任务列表</button>
+      <button class="secondary-button compact-button" @tap="goHistory">{{ configStore.config.result.back_history_text }}</button>
     </view>
   </view>
 </template>

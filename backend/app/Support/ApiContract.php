@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Support;
 
+use App\Models\AdRewardRecord;
+use App\Models\DiamondLedger;
 use App\Models\GenerationTask;
 use App\Models\PaymentOrder;
 use App\Models\RechargePackage;
@@ -19,10 +21,14 @@ final class ApiContract
             'total_diamonds' => (int) $package->diamonds + (int) $package->bonus_diamonds,
             'badge_text' => $package->badge_text,
             'amountCents' => (int) $package->price_cents,
+            'priceCents' => (int) $package->price_cents,
             'bonusDiamonds' => (int) $package->bonus_diamonds,
             'totalDiamonds' => (int) $package->diamonds + (int) $package->bonus_diamonds,
             'badgeText' => $package->badge_text,
+            'sortOrder' => (int) $package->sort_order,
             'isEnabled' => (bool) $package->is_enabled,
+            'createdAt' => $package->created_at?->toIso8601String(),
+            'updatedAt' => $package->updated_at?->toIso8601String(),
         ]);
     }
 
@@ -49,6 +55,8 @@ final class ApiContract
         $refundNotifyStatus = is_array($refundNotifyPayload)
             ? ($refundNotifyPayload['status'] ?? null)
             : null;
+        $prepayPayload = is_array($order->prepay_payload) ? $order->prepay_payload : [];
+        $prepayId = is_string($prepayPayload['prepay_id'] ?? null) ? $prepayPayload['prepay_id'] : null;
 
         $payloadAliases = $includeOperationalPayloads ? [
             'prepayPayload' => $order->prepay_payload,
@@ -71,6 +79,7 @@ final class ApiContract
             'package_id' => $order->recharge_package_id,
             'package_name' => $package?->name,
             'payment_channel' => 'wechat',
+            'prepay_id' => $prepayId,
             'transaction_id' => $order->wechat_transaction_id,
             'refund_no' => $order->refund_no,
             'wechat_refund_id' => $order->wechat_refund_id,
@@ -82,11 +91,15 @@ final class ApiContract
             'refunded_at' => $order->refunded_at?->toIso8601String(),
             'created_at' => $order->created_at?->toIso8601String(),
             'updated_at' => $order->updated_at?->toIso8601String(),
+            'title' => $package?->name ?? $order->order_no,
             'orderNo' => $order->order_no,
             'packageId' => $order->recharge_package_id,
             'packageName' => $package?->name,
             'paymentChannel' => 'wechat',
+            'prepayId' => $prepayId,
             'transactionId' => $order->wechat_transaction_id,
+            'wechatTransactionId' => $order->wechat_transaction_id,
+            'amount' => round(((int) $order->amount_cents) / 100, 2),
             'amountCents' => (int) $order->amount_cents,
             'refundNo' => $order->refund_no,
             'wechatRefundId' => $order->wechat_refund_id,
@@ -111,26 +124,47 @@ final class ApiContract
         $completedAt = $task->finished_at?->toIso8601String();
         $requestPayload = is_array($task->request_payload) ? $task->request_payload : [];
         $inputParams = is_array($requestPayload['input_params'] ?? null) ? $requestPayload['input_params'] : [];
+        $count = (int) (($inputParams['count'] ?? null) ?: count($imageUrls));
+        $progress = match ((string) $task->status) {
+            'succeeded', 'done' => 100,
+            'processing' => 60,
+            'queued' => 20,
+            'failed', 'cancelled' => 100,
+            default => 0,
+        };
 
         return array_merge($data, [
             'image_type_name' => $imageType?->name,
             'prompt' => $task->prompt_snapshot,
             'cost_diamonds' => (int) $task->diamonds_cost,
+            'diamonds' => (int) $task->diamonds_cost,
+            'count' => $count,
+            'progress' => $progress,
             'input_payload' => $requestPayload,
             'input_image_url' => $upload?->url,
             'result_images' => $imageUrls,
             'generated_images' => $imageUrls,
+            'stored_images' => $imageUrls,
             'completed_at' => $completedAt,
+            'queued_at' => $task->queued_at?->toIso8601String(),
+            'started_at' => $task->started_at?->toIso8601String(),
+            'refunded_at' => $task->refunded_at?->toIso8601String(),
+            'created_at' => $task->created_at?->toIso8601String(),
+            'updated_at' => $task->updated_at?->toIso8601String(),
             'imageTypeId' => $task->image_type_id,
             'imageTypeName' => $imageType?->name,
-            'generateCount' => (int) (($inputParams['count'] ?? null) ?: count($imageUrls)),
+            'generateCount' => $count,
             'costDiamonds' => (int) $task->diamonds_cost,
             'inputPayload' => $requestPayload,
             'inputImageUrl' => $upload?->url,
             'resultImages' => $imageUrls,
             'generatedImages' => $imageUrls,
+            'storedImages' => $imageUrls,
             'failureReason' => $task->failure_reason,
             'completedAt' => $completedAt,
+            'queuedAt' => $task->queued_at?->toIso8601String(),
+            'startedAt' => $task->started_at?->toIso8601String(),
+            'refundedAt' => $task->refunded_at?->toIso8601String(),
             'createdAt' => $task->created_at?->toIso8601String(),
             'updatedAt' => $task->updated_at?->toIso8601String(),
         ]);
@@ -154,6 +188,7 @@ final class ApiContract
             'today_claimed' => $todayClaimed,
             'remaining_today' => $remainingToday,
             'can_claim' => $canClaim,
+            'rules' => [],
             'isEnabled' => $isEnabled,
             'adUnitId' => $adUnitId,
             'rewardDiamonds' => $rewardDiamonds,
@@ -162,6 +197,40 @@ final class ApiContract
             'remainingToday' => $remainingToday,
             'canClaim' => $canClaim,
         ];
+    }
+
+    public static function diamondLedger(DiamondLedger $ledger): array
+    {
+        $amount = (int) $ledger->amount;
+
+        return array_merge($ledger->toArray(), [
+            'title' => self::diamondLedgerTitle($ledger),
+            'change' => $amount,
+            'source' => self::diamondLedgerSource($ledger),
+            'created_at' => $ledger->created_at?->toIso8601String(),
+            'balanceBefore' => (int) $ledger->balance_before,
+            'balanceAfter' => (int) $ledger->balance_after,
+            'sourceType' => $ledger->source_type,
+            'sourceId' => $ledger->source_id,
+            'createdAt' => $ledger->created_at?->toIso8601String(),
+        ]);
+    }
+
+    public static function adRewardRecord(AdRewardRecord $record): array
+    {
+        return array_merge($record->toArray(), [
+            'title' => '广告奖励',
+            'type' => 'ad',
+            'reward_diamonds' => (int) $record->diamonds,
+            'created_at' => $record->created_at?->toIso8601String(),
+            'updated_at' => $record->updated_at?->toIso8601String(),
+            'rewardDiamonds' => (int) $record->diamonds,
+            'adUnitId' => $record->ad_unit_id,
+            'rewardToken' => $record->reward_token,
+            'rewardDate' => $record->reward_date?->toDateString(),
+            'createdAt' => $record->created_at?->toIso8601String(),
+            'updatedAt' => $record->updated_at?->toIso8601String(),
+        ]);
     }
 
     /**
@@ -201,8 +270,46 @@ final class ApiContract
         return array_merge($data, [
             'title' => $data['title'] ?? $defaultTitle,
             'reward_diamonds' => $diamonds,
+            'granted_at' => $data['claimed_at'] ?? $createdAt,
             'rewardDiamonds' => $diamonds,
+            'sourceType' => $data['source_type'] ?? null,
+            'sourceId' => $data['source_id'] ?? null,
+            'failureReason' => $data['failure_reason'] ?? null,
+            'claimedAt' => $data['claimed_at'] ?? null,
+            'grantedAt' => $data['claimed_at'] ?? $createdAt,
             'createdAt' => $createdAt,
         ]);
+    }
+
+    private static function diamondLedgerTitle(DiamondLedger $ledger): string
+    {
+        return match ((string) $ledger->source_type) {
+            'generation_task' => '图片生成',
+            'generation_refund' => '生成退款',
+            'generation_retry' => '重新生成',
+            'recharge_order' => '充值到账',
+            'recharge_refund' => '充值退款',
+            'admin_adjustment' => '人工调整',
+            default => $ledger->amount >= 0 ? '钻石收入' : '钻石支出',
+        };
+    }
+
+    private static function diamondLedgerSource(DiamondLedger $ledger): string
+    {
+        $sourceType = (string) $ledger->source_type;
+
+        if (str_starts_with($sourceType, 'generation_') || $sourceType === 'generation_task') {
+            return 'generation';
+        }
+
+        if (str_starts_with($sourceType, 'recharge_')) {
+            return $sourceType === 'recharge_refund' ? 'refund' : 'recharge';
+        }
+
+        if (str_starts_with($sourceType, 'reward:')) {
+            return 'reward';
+        }
+
+        return $ledger->amount >= 0 ? 'reward' : 'generation';
     }
 }

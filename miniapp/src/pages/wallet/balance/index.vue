@@ -15,7 +15,7 @@
       </view>
       <text class="meta-text">{{ paymentNotice.description }}</text>
       <button v-if="paymentNotice.targetUrl" class="secondary-button compact-button" @tap="goPaymentRecords(paymentNotice.targetUrl)">
-        查看记录
+        {{ configStore.config.recharge.records_button_text }}
       </button>
     </view>
 
@@ -47,10 +47,10 @@
 
     <view class="card stack payment-card">
       <view class="row-between">
-        <text class="title-sm">支付方式</text>
+        <text class="title-sm">{{ configStore.config.recharge.payment_title }}</text>
         <text class="status-pill status-pill--success">{{ configStore.config.recharge.payment_method_text }}</text>
       </view>
-      <text class="meta-text">支付参数由后端返回，小程序不保存微信支付密钥。</text>
+      <text class="meta-text">{{ configStore.config.recharge.payment_security_text }}</text>
     </view>
 
     <button class="primary-button fixed-bottom-action" :disabled="paying || !selectedPackageId" @tap="pay">
@@ -101,12 +101,12 @@ const paymentNoticeStatusClass = computed(() => {
 });
 const balanceSubtitle = computed(() => {
   if (balanceLoading.value) {
-    return '余额加载中...';
+    return configStore.config.recharge.balance_loading_text;
   }
   if (balanceError.value) {
-    return '余额暂不可用';
+    return configStore.config.recharge.balance_unavailable_text;
   }
-  return '当前钻石余额';
+  return configStore.config.recharge.balance_subtitle;
 });
 
 onMounted(async () => {
@@ -209,9 +209,10 @@ async function syncPaymentResult(notice: PaymentNotice) {
   paymentNotice.value = notice;
   uni.showToast({ title: notice.title, icon: notice.type === 'success' ? 'success' : 'none' });
   await loadBalance();
-  if (notice.targetUrl) {
+  const targetUrl = notice.targetUrl;
+  if (targetUrl) {
     setTimeout(() => {
-      goPaymentRecords(notice.targetUrl);
+      goPaymentRecords(targetUrl);
     }, 700);
   }
 }

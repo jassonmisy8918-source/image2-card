@@ -25,6 +25,7 @@ import { computed, ref } from 'vue';
 import { onLoad } from '@dcloudio/uni-app';
 
 import { fetchImageType } from '@/api';
+import { CREATE_CONTEXT_KEY } from '@/constants/storage';
 import type { ImageType } from '@/types';
 
 const detail = ref<ImageType | null>(null);
@@ -50,7 +51,8 @@ function startGenerate() {
     return;
   }
 
-  uni.navigateTo({ url: `/pages/generate/upload/index?imageTypeId=${imageTypeId.value}` });
+  uni.setStorageSync(CREATE_CONTEXT_KEY, { imageTypeId: imageTypeId.value });
+  uni.switchTab({ url: '/pages/generate/upload/index' });
 }
 </script>
 

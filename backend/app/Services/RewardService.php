@@ -142,10 +142,24 @@ class RewardService
                 'source_type' => 'ad_reward_record',
                 'source_id' => (int) $record->id,
             ]);
+            $adReward = ApiContract::adRewardRecord($record->refresh());
+            $rewardRecord = is_array($reward['record'] ?? null)
+                ? ApiContract::rewardRecord($reward['record'], '广告奖励')
+                : null;
 
             return [
-                'ad_reward' => $record->toArray(),
-                'reward' => $reward,
+                'ad_reward' => $adReward,
+                'adReward' => $adReward,
+                'reward' => array_merge($reward, [
+                    'record' => $rewardRecord,
+                ]),
+                'reward_record' => $rewardRecord,
+                'rewardRecord' => $rewardRecord,
+                'granted' => (bool) ($reward['granted'] ?? false),
+                'reward_diamonds' => $diamonds,
+                'rewardDiamonds' => $diamonds,
+                'diamond_balance' => (int) $lockedUser->refresh()->diamond_balance,
+                'diamondBalance' => (int) $lockedUser->diamond_balance,
             ];
         });
     }

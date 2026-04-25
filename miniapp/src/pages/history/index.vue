@@ -1,8 +1,8 @@
 <template>
   <view class="page history-page">
     <view class="page-hero">
-      <text class="page-title">任务</text>
-      <text class="page-subtitle">查看生成进度和历史结果</text>
+      <text class="page-title">{{ configStore.config.records.history_title }}</text>
+      <text class="page-subtitle">{{ configStore.config.records.history_subtitle }}</text>
     </view>
 
     <view class="tabs">
@@ -12,11 +12,11 @@
     </view>
 
     <view v-if="loading" class="card section">
-      <text class="meta-text">生成历史加载中...</text>
+      <text class="meta-text">{{ configStore.config.records.loading_text }}</text>
     </view>
     <view v-else-if="errorText" class="section stack">
       <EmptyState :text="errorText" />
-      <button class="secondary-button" @tap="loadItems">重新加载</button>
+      <button class="secondary-button" @tap="loadItems">{{ configStore.config.records.reload_text }}</button>
     </view>
     <view v-else-if="filteredItems.length" class="stack section">
       <view v-for="item in filteredItems" :key="item.id" class="history-card" @tap="openTask(item.id)">
@@ -56,8 +56,10 @@ import { onShow } from '@dcloudio/uni-app';
 import { fetchMyGenerations, retryGeneration } from '@/api';
 import CenterCreateTab from '@/components/CenterCreateTab.vue';
 import EmptyState from '@/components/EmptyState.vue';
+import { useConfigStore } from '@/stores';
 import type { GenerationTask } from '@/types';
 
+const configStore = useConfigStore();
 const items = ref<GenerationTask[]>([]);
 const loading = ref(true);
 const errorText = ref('');
@@ -84,6 +86,7 @@ const filteredItems = computed(() => {
 });
 
 onMounted(() => {
+  void configStore.loadConfig();
   void loadItems();
 });
 

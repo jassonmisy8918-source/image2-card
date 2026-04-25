@@ -7,7 +7,7 @@
 
     <view class="card video-card">
       <view class="video-icon">▶</view>
-      <text class="title-sm">激励视频</text>
+      <text class="title-sm">{{ configStore.config.reward.video_title }}</text>
       <text v-if="profileLoading" class="meta-text">广告奖励资料加载中...</text>
       <text v-else-if="profileError" class="error-text">{{ profileError }}</text>
       <text v-else class="meta-text">
@@ -22,8 +22,8 @@
 
     <view class="section card stack">
       <view class="row-between">
-        <text class="title-sm">奖励规则</text>
-        <text class="status-pill status-pill--warning">后端配置</text>
+        <text class="title-sm">{{ configStore.config.reward.rules_title }}</text>
+        <text class="status-pill status-pill--warning">{{ configStore.config.reward.backend_config_badge }}</text>
       </view>
       <template v-if="profileLoading">
         <text class="meta-text">规则加载中...</text>
@@ -40,11 +40,11 @@
     <view class="section stack">
       <text class="section-title">{{ configStore.config.records.reward_title }}</text>
       <view v-if="recordsLoading" class="card">
-        <text class="meta-text">奖励记录加载中...</text>
+        <text class="meta-text">{{ configStore.config.records.loading_text }}</text>
       </view>
       <view v-else-if="recordsError" class="stack">
         <EmptyState :text="recordsError" />
-        <button class="secondary-button" @tap="loadRecords">重新加载记录</button>
+        <button class="secondary-button" @tap="loadRecords">{{ configStore.config.records.reload_text }}</button>
       </view>
       <template v-else>
         <view v-for="item in items" :key="item.id" class="card">

@@ -65,6 +65,8 @@ class WechatPayService
             'payment' => $payment,
             'payment_params' => $payment,
             'pay_params' => $payment,
+            'paymentParams' => $payment,
+            'payParams' => $payment,
         ];
     }
 
