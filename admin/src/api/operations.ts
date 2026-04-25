@@ -275,6 +275,15 @@ export function fetchRechargePackages(params?: AdminListQuery): Promise<Paginate
   return fetchPage<RechargePackage>('/recharge-packages', params, normalizeRechargePackage);
 }
 
+export function exportRechargePackages(params?: AdminListQuery): Promise<Blob> {
+  return exportPage('/recharge-packages/export', params);
+}
+
+export async function fetchRechargePackage(packageId: number | string): Promise<RechargePackage> {
+  const response = await http.get<ApiEnvelope<{ package: RechargePackage }>>(`/recharge-packages/${packageId}`);
+  return normalizeRechargePackage(response.data.data.package);
+}
+
 export async function saveRechargePackage(
   payload: RechargePackagePayload,
   packageId?: number | string
@@ -323,6 +332,10 @@ export function fetchGenerationTasks(params?: AdminListQuery): Promise<Paginated
   return fetchPage<AdminGenerationTask>('/generation-tasks', params, normalizeGenerationTask);
 }
 
+export function exportGenerationTasks(params?: AdminListQuery): Promise<Blob> {
+  return exportPage('/generation-tasks/export', params);
+}
+
 export async function fetchGenerationTask(taskId: number | string): Promise<AdminGenerationTask> {
   const response = await http.get<ApiEnvelope<{ task: AdminGenerationTask }>>(`/generation-tasks/${taskId}`);
   return normalizeGenerationTask(response.data.data.task);
@@ -342,6 +355,10 @@ export async function refundGenerationTask(taskId: number | string, reason?: str
 
 export function fetchUsers(params?: AdminListQuery): Promise<PaginatedData<AdminUser>> {
   return fetchPage<AdminUser>('/users', params, normalizeUser);
+}
+
+export function exportUsers(params?: AdminListQuery): Promise<Blob> {
+  return exportPage('/users/export', params);
 }
 
 export async function fetchUser(userId: number | string): Promise<AdminUser> {
@@ -375,6 +392,15 @@ export function exportRewardRecords(params?: AdminListQuery): Promise<Blob> {
 
 export function fetchAiCallLogs(params?: AdminListQuery): Promise<PaginatedData<AdminAiCallLog>> {
   return fetchPage<AdminAiCallLog>('/ai-call-logs', params, normalizeAiCallLog);
+}
+
+export function exportAiCallLogs(params?: AdminListQuery): Promise<Blob> {
+  return exportPage('/ai-call-logs/export', params);
+}
+
+export async function fetchAiCallLog(logId: number | string): Promise<AdminAiCallLog> {
+  const response = await http.get<ApiEnvelope<{ log: AdminAiCallLog }>>(`/ai-call-logs/${logId}`);
+  return normalizeAiCallLog(response.data.data.log);
 }
 
 export function fetchAdminOperationLogs(params?: AdminListQuery): Promise<PaginatedData<AdminOperationLog>> {

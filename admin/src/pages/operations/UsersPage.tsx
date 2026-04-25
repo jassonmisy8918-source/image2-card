@@ -3,18 +3,19 @@ import { useEffect, useState } from 'react';
 import { Button, Descriptions, Drawer, Form, Input, InputNumber, Modal, Select, Space, Table, message } from 'antd';
 
 import { getApiErrorMessage } from '@/api/http';
-import { adjustUserDiamonds, fetchUser, fetchUsers } from '@/api/operations';
+import { adjustUserDiamonds, exportUsers, fetchUser, fetchUsers } from '@/api/operations';
 import { PageCard } from '@/components/PageCard';
 import type { PaginatedData } from '@/types/api';
 import type { AdminListQuery, AdminUser, DiamondAdjustmentPayload } from '@/types/operations';
 
-import { copyJsonToClipboard, createEmptyPage, formatDate, statusTag } from './tableHelpers';
+import { buildExportFileName, copyJsonToClipboard, createEmptyPage, downloadBlob, formatDate, statusTag } from './tableHelpers';
 
 export function UsersPage(): JSX.Element {
   const [filterForm] = Form.useForm<AdminListQuery>();
   const [adjustForm] = Form.useForm<DiamondAdjustmentPayload>();
   const [page, setPage] = useState<PaginatedData<AdminUser>>(createEmptyPage());
   const [loading, setLoading] = useState(false);
+  const [exporting, setExporting] = useState(false);
   const [detailLoading, setDetailLoading] = useState(false);
   const [selected, setSelected] = useState<AdminUser | null>(null);
   const [adjustTarget, setAdjustTarget] = useState<AdminUser | null>(null);
@@ -39,6 +40,19 @@ export function UsersPage(): JSX.Element {
   const resetFilters = (): void => {
     filterForm.resetFields();
     void load(1);
+  };
+
+  const exportCurrentFilters = async (): Promise<void> => {
+    setExporting(true);
+    try {
+      const blob = await exportUsers(getFilters());
+      downloadBlob(blob, buildExportFileName('users'));
+      message.success('用户导出请求已生成');
+    } catch (error) {
+      message.error(getApiErrorMessage(error, '导出用户失败，后端导出接口可能尚未接入'));
+    } finally {
+      setExporting(false);
+    }
   };
 
   const openUserDetail = async (record: AdminUser): Promise<void> => {
@@ -113,6 +127,9 @@ export function UsersPage(): JSX.Element {
               查询
             </Button>
             <Button onClick={resetFilters}>重置</Button>
+            <Button loading={exporting} onClick={() => void exportCurrentFilters()}>
+              导出当前筛选
+            </Button>
           </Space>
         </Form>
 

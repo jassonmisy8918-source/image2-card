@@ -3,17 +3,26 @@ import { useEffect, useState } from 'react';
 import { Button, Descriptions, Drawer, Form, Image, Input, Modal, Select, Space, Table, message } from 'antd';
 
 import { getApiErrorMessage } from '@/api/http';
-import { fetchGenerationTask, fetchGenerationTasks, refundGenerationTask, retryGenerationTask } from '@/api/operations';
+import { exportGenerationTasks, fetchGenerationTask, fetchGenerationTasks, refundGenerationTask, retryGenerationTask } from '@/api/operations';
 import { PageCard } from '@/components/PageCard';
 import type { PaginatedData } from '@/types/api';
 import type { AdminGenerationTask, AdminListQuery } from '@/types/operations';
 
-import { copyJsonToClipboard, createEmptyPage, formatDate, renderJsonPreview, statusTag } from './tableHelpers';
+import {
+  buildExportFileName,
+  copyJsonToClipboard,
+  createEmptyPage,
+  downloadBlob,
+  formatDate,
+  renderJsonPreview,
+  statusTag
+} from './tableHelpers';
 
 export function GenerationTasksPage(): JSX.Element {
   const [form] = Form.useForm<AdminListQuery>();
   const [page, setPage] = useState<PaginatedData<AdminGenerationTask>>(createEmptyPage());
   const [loading, setLoading] = useState(false);
+  const [exporting, setExporting] = useState(false);
   const [detailLoading, setDetailLoading] = useState(false);
   const [selected, setSelected] = useState<AdminGenerationTask | null>(null);
 
@@ -37,6 +46,19 @@ export function GenerationTasksPage(): JSX.Element {
   const resetFilters = (): void => {
     form.resetFields();
     void load(1, page.per_page);
+  };
+
+  const exportCurrentFilters = async (): Promise<void> => {
+    setExporting(true);
+    try {
+      const blob = await exportGenerationTasks(getFilters());
+      downloadBlob(blob, buildExportFileName('generation-tasks'));
+      message.success('生成任务导出请求已生成');
+    } catch (error) {
+      message.error(getApiErrorMessage(error, '导出生成任务失败，后端导出接口可能尚未接入'));
+    } finally {
+      setExporting(false);
+    }
   };
 
   const openTaskDetail = async (record: AdminGenerationTask): Promise<void> => {
@@ -135,6 +157,9 @@ export function GenerationTasksPage(): JSX.Element {
               查询
             </Button>
             <Button onClick={resetFilters}>重置</Button>
+            <Button loading={exporting} onClick={() => void exportCurrentFilters()}>
+              导出当前筛选
+            </Button>
           </Space>
         </Form>
 

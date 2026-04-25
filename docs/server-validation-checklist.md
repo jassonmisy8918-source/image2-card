@@ -28,6 +28,7 @@ skips real integration testing.
 - Run `npm run build`.
 - Verify admin pages can configure COS, miniapp, payment, AI, ads, reward rules, and diamond packages without code changes.
 - Verify order, refund, ledger, task, and operation-log pages expose enough detail for support troubleshooting.
+- Verify the admin uses backend-backed exports for orders, reward records, diamond ledgers, operation logs, generation tasks, AI logs, users, and recharge packages. Do not add or rely on front-end-only fake exports.
 
 ## 4. Miniapp checks
 
@@ -47,7 +48,31 @@ skips real integration testing.
 - Ads and rewards: admin-configured ad placements and reward rules are reflected in miniapp flows.
 - Ledger: every diamond income and expense has a linked source record and clear balance snapshot.
 
-## 6. Release gate
+## 6. Admin export/detail contract checks
+
+Run this section after backend route loading and before claiming the admin operations pages are server-validated.
+
+- Confirm the protected route table includes `GET /admin/orders/export`, `GET /admin/reward-records/export`, `GET /admin/diamond-ledgers/export`, `GET /admin/admin-operation-logs/export`, `GET /admin/generation-tasks/export`, `GET /admin/ai-call-logs/export`, `GET /admin/users/export`, and `GET /admin/recharge-packages/export`.
+- Confirm the protected route table includes detail reads for `GET /admin/orders/{paymentOrder}`, `GET /admin/generation-tasks/{generationTask}`, `GET /admin/ai-call-logs/{aiCallLog}`, `GET /admin/users/{user}`, `GET /admin/recharge-packages/{rechargePackage}`, and `GET /admin/reward-rules/{type}`.
+- Confirm related admin actions work only after auth: order sync, order close, order refund, refund query, generation-task retry/refund, user diamond adjustment, and WeChat Pay platform-certificate download.
+- Seed or identify representative records before UI testing: pending/paid/refunded orders, reward records, diamond ledgers, operation logs, failed/succeeded generation tasks, and active/disabled users.
+- Validate list endpoints first, then detail endpoints, then CSV exports. This isolates pagination/filter bugs before export bugs.
+- For each CSV export, call the endpoint with the same filters used by its list page and inspect status code, `Content-Type`, `Content-Disposition`, filename, CSV headers, UTF-8/Excel readability, row count, and the 5000-row cap.
+- For each detail endpoint, inspect null states, missing related records, masked sensitive fields, payment/refund notify payload aliases, and copy-JSON drawer data.
+- After API checks pass, run admin browser smoke tests for order, generation-task, AI-log, user, recharge-package, reward-record, diamond-ledger, and operation-log detail drawers plus all implemented export buttons.
+
+## 7. Recommended validation order
+
+1. Environment files and secrets.
+2. Backend dependencies, database, Redis, queue, migrations, seeders, route list, PHPUnit/static checks.
+3. Admin auth smoke checks with one protected list request.
+4. Admin list/detail/export contract checks.
+5. Admin typecheck/build and browser smoke checks.
+6. Miniapp typecheck/build and WeChat DevTools import.
+7. External WeChat Pay, COS, AI, ad reward, and callback integration checks.
+8. Release gate review and handoff update.
+
+## 8. Release gate
 
 - No hardcoded production credentials.
 - No unresolved conflict markers.

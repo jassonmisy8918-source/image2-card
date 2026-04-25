@@ -42,25 +42,47 @@ class RouteSkeletonTest extends TestCase
             'admin/orders/{paymentOrder}',
             'admin/orders/{paymentOrder}/refund',
             'admin/recharge-packages',
+            'admin/recharge-packages/export',
             'admin/recharge-packages/{rechargePackage}',
             'admin/generation-tasks',
+            'admin/generation-tasks/export',
             'admin/generation-tasks/{generationTask}',
             'admin/generation-tasks/{generationTask}/retry',
             'admin/generation-tasks/{generationTask}/refund',
             'admin/reward-records',
             'admin/reward-records/export',
             'admin/ai-call-logs',
+            'admin/ai-call-logs/export',
+            'admin/ai-call-logs/{aiCallLog}',
             'admin/admin-operation-logs',
             'admin/admin-operation-logs/export',
             'admin/diamond-ledgers',
             'admin/diamond-ledgers/export',
             'admin/users',
+            'admin/users/export',
         ];
 
         $registered = collect(Route::getRoutes())->map(static fn ($route) => $route->uri())->all();
 
         foreach ($required as $uri) {
             $this->assertContains($uri, $registered);
+        }
+
+        $requiredMethods = [
+            ['GET', 'admin/generation-tasks/export'],
+            ['GET', 'admin/ai-call-logs/{aiCallLog}'],
+            ['GET', 'admin/ai-call-logs/export'],
+            ['GET', 'admin/users/export'],
+            ['GET', 'admin/recharge-packages/{rechargePackage}'],
+            ['GET', 'admin/recharge-packages/export'],
+        ];
+
+        $routes = collect(Route::getRoutes());
+        foreach ($requiredMethods as [$method, $uri]) {
+            $this->assertTrue(
+                $routes->contains(static fn ($route): bool => $route->uri() === $uri && in_array($method, $route->methods(), true)),
+                sprintf('Route [%s %s] is not registered.', $method, $uri),
+            );
         }
     }
 }

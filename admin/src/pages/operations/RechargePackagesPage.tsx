@@ -3,12 +3,12 @@ import { useEffect, useState } from 'react';
 import { Button, Descriptions, Drawer, Form, Input, InputNumber, Select, Space, Switch, Table, Tag, Typography, message } from 'antd';
 
 import { getApiErrorMessage } from '@/api/http';
-import { fetchRechargePackages, saveRechargePackage } from '@/api/operations';
+import { exportRechargePackages, fetchRechargePackage, fetchRechargePackages, saveRechargePackage } from '@/api/operations';
 import { PageCard } from '@/components/PageCard';
 import type { PaginatedData } from '@/types/api';
 import type { AdminListQuery, RechargePackage, RechargePackagePayload } from '@/types/operations';
 
-import { copyJsonToClipboard, createEmptyPage, formatCents, formatDate } from './tableHelpers';
+import { buildExportFileName, copyJsonToClipboard, createEmptyPage, downloadBlob, formatCents, formatDate } from './tableHelpers';
 
 export function RechargePackagesPage(): JSX.Element {
   const [form] = Form.useForm<RechargePackagePayload>();
@@ -16,6 +16,8 @@ export function RechargePackagesPage(): JSX.Element {
   const [page, setPage] = useState<PaginatedData<RechargePackage>>(createEmptyPage());
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const [detailLoading, setDetailLoading] = useState(false);
   const [editing, setEditing] = useState<RechargePackage | null>(null);
   const [selected, setSelected] = useState<RechargePackage | null>(null);
 
@@ -105,6 +107,32 @@ export function RechargePackagesPage(): JSX.Element {
     void load(1, page.per_page);
   };
 
+  const exportCurrentFilters = async (): Promise<void> => {
+    setExporting(true);
+    try {
+      const blob = await exportRechargePackages(getFilters());
+      downloadBlob(blob, buildExportFileName('recharge-packages'));
+      message.success('充值套餐导出请求已生成');
+    } catch (error) {
+      message.error(getApiErrorMessage(error, '导出充值套餐失败，后端导出接口可能尚未接入'));
+    } finally {
+      setExporting(false);
+    }
+  };
+
+  const openPackageDetail = async (record: RechargePackage): Promise<void> => {
+    setSelected(record);
+    setDetailLoading(true);
+
+    try {
+      setSelected(await fetchRechargePackage(record.id));
+    } catch (error) {
+      message.error(getApiErrorMessage(error, '加载充值套餐详情失败'));
+    } finally {
+      setDetailLoading(false);
+    }
+  };
+
   const copyRecordJson = async (record: RechargePackage): Promise<void> => {
     try {
       await copyJsonToClipboard(record);
@@ -184,6 +212,9 @@ export function RechargePackagesPage(): JSX.Element {
               查询
             </Button>
             <Button onClick={resetFilters}>重置</Button>
+            <Button loading={exporting} onClick={() => void exportCurrentFilters()}>
+              导出当前筛选
+            </Button>
           </Space>
         </Form>
 
@@ -221,7 +252,7 @@ export function RechargePackagesPage(): JSX.Element {
               title: '操作',
               render: (_, record) => (
                 <Space>
-                  <Button size="small" onClick={() => setSelected(record)}>
+                  <Button size="small" onClick={() => void openPackageDetail(record)}>
                     详情
                   </Button>
                   <Button size="small" onClick={() => void copyRecordJson(record)}>
@@ -241,7 +272,14 @@ export function RechargePackagesPage(): JSX.Element {
           open={Boolean(selected)}
           width={520}
           onClose={() => setSelected(null)}
-          extra={selected ? <Button onClick={() => void copyRecordJson(selected)}>复制 JSON</Button> : null}
+          extra={selected ? (
+            <Space>
+              <Button loading={detailLoading} onClick={() => void openPackageDetail(selected)}>
+                刷新详情
+              </Button>
+              <Button onClick={() => void copyRecordJson(selected)}>复制 JSON</Button>
+            </Space>
+          ) : null}
         >
           {selected ? (
             <Descriptions column={1} bordered size="small">

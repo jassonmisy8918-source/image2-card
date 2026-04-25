@@ -3,17 +3,27 @@ import { useEffect, useState } from 'react';
 import { Button, Descriptions, Drawer, Form, Input, Select, Space, Table, message } from 'antd';
 
 import { getApiErrorMessage } from '@/api/http';
-import { fetchAiCallLogs } from '@/api/operations';
+import { exportAiCallLogs, fetchAiCallLog, fetchAiCallLogs } from '@/api/operations';
 import { PageCard } from '@/components/PageCard';
 import type { PaginatedData } from '@/types/api';
 import type { AdminAiCallLog, AdminListQuery } from '@/types/operations';
 
-import { copyJsonToClipboard, createEmptyPage, formatDate, renderJsonPreview, statusTag } from './tableHelpers';
+import {
+  buildExportFileName,
+  copyJsonToClipboard,
+  createEmptyPage,
+  downloadBlob,
+  formatDate,
+  renderJsonPreview,
+  statusTag
+} from './tableHelpers';
 
 export function AiCallLogsPage(): JSX.Element {
   const [form] = Form.useForm<AdminListQuery>();
   const [page, setPage] = useState<PaginatedData<AdminAiCallLog>>(createEmptyPage());
   const [loading, setLoading] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const [detailLoading, setDetailLoading] = useState(false);
   const [selected, setSelected] = useState<AdminAiCallLog | null>(null);
 
   const getFilters = (): AdminListQuery => form.getFieldsValue();
@@ -36,6 +46,32 @@ export function AiCallLogsPage(): JSX.Element {
   const resetFilters = (): void => {
     form.resetFields();
     void load(1, page.per_page);
+  };
+
+  const exportCurrentFilters = async (): Promise<void> => {
+    setExporting(true);
+    try {
+      const blob = await exportAiCallLogs(getFilters());
+      downloadBlob(blob, buildExportFileName('ai-call-logs'));
+      message.success('AI 调用日志导出请求已生成');
+    } catch (error) {
+      message.error(getApiErrorMessage(error, '导出 AI 调用日志失败，后端导出接口可能尚未接入'));
+    } finally {
+      setExporting(false);
+    }
+  };
+
+  const openLogDetail = async (record: AdminAiCallLog): Promise<void> => {
+    setSelected(record);
+    setDetailLoading(true);
+
+    try {
+      setSelected(await fetchAiCallLog(record.id));
+    } catch (error) {
+      message.error(getApiErrorMessage(error, '加载 AI 调用详情失败'));
+    } finally {
+      setDetailLoading(false);
+    }
   };
 
   const copyRecordJson = async (record: AdminAiCallLog): Promise<void> => {
@@ -79,6 +115,9 @@ export function AiCallLogsPage(): JSX.Element {
               查询
             </Button>
             <Button onClick={resetFilters}>重置</Button>
+            <Button loading={exporting} onClick={() => void exportCurrentFilters()}>
+              导出当前筛选
+            </Button>
           </Space>
         </Form>
 
@@ -108,7 +147,7 @@ export function AiCallLogsPage(): JSX.Element {
               title: '操作',
               render: (_, record) => (
                 <Space>
-                  <Button size="small" onClick={() => setSelected(record)}>
+                  <Button size="small" onClick={() => void openLogDetail(record)}>
                     详情
                   </Button>
                   <Button size="small" onClick={() => void copyRecordJson(record)}>
@@ -125,7 +164,14 @@ export function AiCallLogsPage(): JSX.Element {
           open={Boolean(selected)}
           width={720}
           onClose={() => setSelected(null)}
-          extra={selected ? <Button onClick={() => void copyRecordJson(selected)}>复制 JSON</Button> : null}
+          extra={selected ? (
+            <Space>
+              <Button loading={detailLoading} onClick={() => void openLogDetail(selected)}>
+                刷新详情
+              </Button>
+              <Button onClick={() => void copyRecordJson(selected)}>复制 JSON</Button>
+            </Space>
+          ) : null}
         >
           {selected ? (
             <Space direction="vertical" size="large" style={{ width: '100%' }}>

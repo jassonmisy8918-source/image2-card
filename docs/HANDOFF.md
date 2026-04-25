@@ -354,4 +354,55 @@ Known remaining gaps:
 
 - Local PHP is still unavailable, so PHP syntax checks, Laravel route loading, migrations, and PHPUnit remain deferred.
 - Browser UI checks, WeChat DevTools checks, payment/refund callbacks, COS, AI, and ad reward real flows remain deferred to the server validation phase.
-- Admin still intentionally does not expose fake exports for generation tasks, AI logs, users, or recharge packages until backend exports are explicitly implemented.
+- Admin export/detail routes for generation tasks, AI logs, users, and recharge packages are now implemented; server-side route loading, auth, CSV output, and browser flows still need validation.
+
+## 2026-04-25 Documentation lane: export/detail contract snapshot
+
+This documentation pass was based on working tree inspection after `7768ecd Stabilize API contracts before server validation`. It did not modify backend/admin/miniapp code, did not start Docker, did not run tests, and did not use real data.
+
+Admin export/detail contract now implemented and still requiring server validation:
+
+- `GET /admin/orders/export`: CSV export for the current order filters, used by `exportOrders`.
+- `GET /admin/reward-records/export`: CSV export for the current reward-record filters, used by `exportRewardRecords`.
+- `GET /admin/diamond-ledgers/export`: CSV export for the current diamond-ledger filters, used by `exportDiamondLedgers`.
+- `GET /admin/admin-operation-logs/export`: CSV export for the current operation-log filters, used by `exportAdminOperationLogs`.
+- `GET /admin/generation-tasks/export`: CSV export for the current generation-task filters, used by `exportGenerationTasks`.
+- `GET /admin/ai-call-logs/export`: CSV export for the current AI-call-log filters, used by `exportAiCallLogs`.
+- `GET /admin/users/export`: CSV export for the current user filters, used by `exportUsers`.
+- `GET /admin/recharge-packages/export`: CSV export for the current recharge-package filters, used by `exportRechargePackages`.
+- `GET /admin/orders/{paymentOrder}`: order detail drawer data, including operational payment/refund payload aliases where available.
+- `GET /admin/generation-tasks/{generationTask}`: generation-task detail drawer data.
+- `GET /admin/ai-call-logs/{aiCallLog}`: AI-call-log detail drawer data.
+- `GET /admin/users/{user}`: user detail drawer data.
+- `GET /admin/recharge-packages/{rechargePackage}`: recharge-package detail drawer data.
+- `GET /admin/reward-rules/{type}`: reward-rule detail/config readback for admin configuration flows.
+
+Related mutation/action endpoints that should be checked in the same server pass:
+
+- `POST /admin/orders/{paymentOrder}/sync`
+- `POST /admin/orders/{paymentOrder}/close`
+- `POST /admin/orders/{paymentOrder}/refund`
+- `POST /admin/orders/{paymentOrder}/refund/query`
+- `POST /admin/generation-tasks/{generationTask}/retry`
+- `POST /admin/generation-tasks/{generationTask}/refund`
+- `POST /admin/users/{user}/diamonds/adjust`
+- `POST /admin/configs/wechat-pay/download-certificate`
+
+Validation gaps still open for this contract:
+
+- Laravel route loading was not executed locally, so route registration and model binding need `php artisan route:list` and smoke requests on the server.
+- CSV response headers, UTF-8/Excel readability, filter parity with list pages, auth protection, and the 5000-row cap still need real API checks.
+- Detail drawer payloads were not checked against live backend responses, so null/empty states and operational payload masking still need browser/API validation.
+- Generation task, AI log, user, and recharge package exports/details now have backend routes; server validation must confirm route loading, auth, CSV headers, filter parity, and UI mappings.
+- Server validation should update this handoff with exact commands, responses, and any contract mismatches found.
+
+Recommended server validation order for this batch:
+
+1. Prepare server `.env` files, database, Redis, queue worker, storage permissions, and admin credentials.
+2. Run backend dependency install, migrations, seeders, `php artisan route:list`, and PHPUnit/static checks.
+3. Smoke admin auth first: `POST /admin/login`, `GET /admin/me`, and one protected list endpoint.
+4. Create or identify known records for paid/pending/refunded orders, reward records, diamond ledgers, operation logs, generation tasks, and users.
+5. Validate list/detail endpoints before exports so payload shape problems are caught before CSV checks.
+6. Validate each export endpoint with the same filters used by the corresponding list page, then inspect filename, content type, CSV headers, encoding, row count, and cap behavior.
+7. Run admin `npm run typecheck` and `npm run build`, then browser-test the detail drawers and export buttons against the verified backend.
+8. Only after internal admin contracts pass, continue with WeChat Pay callbacks/refunds, COS upload, AI generation, ad reward, and miniapp DevTools validation.

@@ -189,21 +189,7 @@ class AdminOrderController extends Controller
     public function packages(Request $request): array
     {
         $query = RechargePackage::query();
-
-        if ($request->filled('keyword')) {
-            $keyword = trim((string) $request->query('keyword'));
-            $query->where(static function ($inner) use ($keyword): void {
-                $inner->where('name', 'like', '%' . $keyword . '%')
-                    ->orWhere('description', 'like', '%' . $keyword . '%');
-            });
-        }
-
-        if ($request->filled('status')) {
-            $status = (string) $request->query('status');
-            if (in_array($status, ['enabled', 'disabled'], true)) {
-                $query->where('is_enabled', $status === 'enabled');
-            }
-        }
+        $this->applyPackageFilters($query, $request);
 
         return $this->success($query
             ->orderBy('sort_order')
@@ -211,6 +197,58 @@ class AdminOrderController extends Controller
             ->paginate($this->perPage($request))
             ->through(fn (RechargePackage $package): array => $this->formatPackage($package))
             ->toArray());
+    }
+
+    public function showPackage(RechargePackage $rechargePackage): array
+    {
+        return $this->success(['package' => $this->formatPackage($rechargePackage)]);
+    }
+
+    public function exportPackages(Request $request): StreamedResponse
+    {
+        $query = RechargePackage::query();
+        $this->applyPackageFilters($query, $request);
+
+        $rows = $query
+            ->orderBy('sort_order')
+            ->orderBy('id')
+            ->limit(5000)
+            ->get()
+            ->map(function (RechargePackage $package): array {
+                $data = $this->formatPackage($package);
+
+                return [
+                    'id' => $data['id'] ?? '',
+                    'name' => $data['name'] ?? '',
+                    'diamonds' => $data['diamonds'] ?? '',
+                    'bonus_diamonds' => $data['bonus_diamonds'] ?? '',
+                    'total_diamonds' => $data['total_diamonds'] ?? '',
+                    'price_cents' => $data['price_cents'] ?? '',
+                    'amount_cents' => $data['amount_cents'] ?? '',
+                    'description' => $data['description'] ?? '',
+                    'badge_text' => $data['badge_text'] ?? '',
+                    'sort_order' => $data['sort_order'] ?? '',
+                    'is_enabled' => $data['is_enabled'] ?? '',
+                    'created_at' => $data['created_at'] ?? '',
+                    'updated_at' => $data['updated_at'] ?? '',
+                ];
+            });
+
+        return $this->csvDownload('recharge-packages-' . now()->format('YmdHis') . '.csv', [
+            'ID',
+            'Name',
+            'Diamonds',
+            'Bonus Diamonds',
+            'Total Diamonds',
+            'Price Cents',
+            'Amount Cents',
+            'Description',
+            'Badge Text',
+            'Sort Order',
+            'Is Enabled',
+            'Created At',
+            'Updated At',
+        ], $rows);
     }
 
     public function storePackage(Request $request, AdminOperationLogService $log): array
@@ -270,6 +308,25 @@ class AdminOrderController extends Controller
     private function formatPackage(RechargePackage $package): array
     {
         return ApiContract::rechargePackage($package);
+    }
+
+    private function applyPackageFilters($query, Request $request): void
+    {
+        if ($request->filled('keyword')) {
+            $keyword = trim((string) $request->query('keyword'));
+            $query->where(static function ($inner) use ($keyword): void {
+                $inner->where('name', 'like', '%' . $keyword . '%')
+                    ->orWhere('description', 'like', '%' . $keyword . '%')
+                    ->orWhere('badge_text', 'like', '%' . $keyword . '%');
+            });
+        }
+
+        if ($request->filled('status')) {
+            $status = (string) $request->query('status');
+            if (in_array($status, ['enabled', 'disabled'], true)) {
+                $query->where('is_enabled', $status === 'enabled');
+            }
+        }
     }
 
     private function applyListFilters($query, Request $request, array $keywordColumns): void
