@@ -12,6 +12,7 @@ import type {
   RechargePackage,
   RechargeRecord,
   RewardRecord,
+  SupportTicket,
   UserProfile,
   WechatPaymentParams
 } from '@/types';
@@ -437,7 +438,16 @@ export function normalizeOrderRecord(input: OrderRecord): OrderRecord {
     amountCents: amountCents != null ? readNumber(amountCents) : undefined,
     diamonds: readNumber(source.diamonds ?? source.diamondAmount),
     status: readString(source.status ?? source.paymentStatus, 'pending'),
-    createdAt: readString(source.createdAt ?? source.paidAt)
+    prepayId: readString(source.prepayId),
+    transactionId: readString(source.transactionId ?? source.wechatTransactionId),
+    refundStatus: readString(source.refundStatus),
+    refundReason: readString(source.refundReason),
+    paidAt: readString(source.paidAt),
+    closedAt: readString(source.closedAt),
+    refundRequestedAt: readString(source.refundRequestedAt),
+    refundedAt: readString(source.refundedAt),
+    createdAt: readString(source.createdAt ?? source.paidAt),
+    updatedAt: readString(source.updatedAt)
   };
 }
 
@@ -451,12 +461,18 @@ export function normalizeRechargeRecord(input: RechargeRecord): RechargeRecord {
 
   return {
     id: source.id,
+    orderNo: readString(source.orderNo),
     packageName: readString(source.packageName ?? source.packageTitle ?? source.title, '充值到账'),
     title: readString(source.title),
     diamonds: readNumber(source.diamonds ?? source.diamondAmount),
     amount: source.amount != null ? readNumber(source.amount) : undefined,
     amountCents: amountCents != null ? readNumber(amountCents) : undefined,
-    createdAt: readString(source.createdAt ?? source.paidAt)
+    status: readString(source.status, 'pending'),
+    paidAt: readString(source.paidAt),
+    closedAt: readString(source.closedAt),
+    refundedAt: readString(source.refundedAt),
+    createdAt: readString(source.createdAt ?? source.paidAt),
+    updatedAt: readString(source.updatedAt)
   };
 }
 
@@ -471,6 +487,29 @@ export function normalizeRewardRecord(input: RewardRecord): RewardRecord {
     diamonds: readNumber(source.diamonds ?? source.rewardDiamonds),
     createdAt: source.createdAt,
     status: readString(source.status, 'granted')
+  };
+}
+
+export function normalizeSupportTicket(input: SupportTicket): SupportTicket {
+  const source = normalizeApiValue(input) as SupportTicket & Record<string, unknown>;
+
+  return {
+    id: source.id,
+    userId: source.userId,
+    category: readString(source.category, 'other') as SupportTicket['category'],
+    status: readString(source.status, 'open') as SupportTicket['status'],
+    priority: readString(source.priority, 'normal') as SupportTicket['priority'],
+    subject: readString(source.subject),
+    content: readString(source.content),
+    contact: readString(source.contact) || null,
+    relatedType: readString(source.relatedType) as SupportTicket['relatedType'],
+    relatedId: source.relatedId ?? null,
+    clientContext: source.clientContext,
+    adminReply: readString(source.adminReply) || null,
+    handledAt: readString(source.handledAt),
+    closedAt: readString(source.closedAt),
+    createdAt: readString(source.createdAt),
+    updatedAt: readString(source.updatedAt)
   };
 }
 

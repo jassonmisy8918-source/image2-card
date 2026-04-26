@@ -333,6 +333,32 @@ export function retryDemoGeneration(id: string): GenerationTask | null {
   });
 }
 
+export function cancelDemoGeneration(id: string, reason = '用户取消任务'): GenerationTask | null {
+  const source = findDemoGeneration(id);
+  if (!source || !['pending', 'queued', 'processing'].includes(source.status)) {
+    return null;
+  }
+
+  const timestamp = nowText();
+
+  return persistTask({
+    ...source,
+    status: 'cancelled',
+    progress: source.progress ?? 0,
+    failureReason: reason,
+    updatedAt: timestamp,
+    completedAt: timestamp
+  });
+}
+
+export function deleteDemoGeneration(id: string): boolean {
+  const tasks = readTasks();
+  const nextTasks = tasks.filter((item) => String(item.id) !== String(id));
+  writeTasks(nextTasks);
+
+  return nextTasks.length !== tasks.length;
+}
+
 export function listDemoGenerations(): GenerationTask[] {
   return readTasks();
 }

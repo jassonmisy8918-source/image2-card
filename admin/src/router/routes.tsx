@@ -12,6 +12,9 @@ import { OrdersPage } from '@/pages/operations/OrdersPage';
 import { RechargePackagesPage } from '@/pages/operations/RechargePackagesPage';
 import { RewardRecordsPage } from '@/pages/operations/RewardRecordsPage';
 import { RewardRulesPage } from '@/pages/configs/RewardRulesPage';
+import { ServerValidationPage } from '@/pages/validation/ServerValidationPage';
+import { SupportTicketsPage } from '@/pages/support/SupportTicketsPage';
+import { SupportTroubleshootingPage } from '@/pages/support/SupportTroubleshootingPage';
 import { UsersPage } from '@/pages/operations/UsersPage';
 import { WechatAdConfigPage } from '@/pages/configs/WechatAdConfigPage';
 import { WechatMiniappConfigPage } from '@/pages/configs/WechatMiniappConfigPage';
@@ -20,6 +23,8 @@ import type { AppRouteDefinition, AppRouteGroupKey } from '@/types/router';
 
 export const appRouteGroups: Array<{ key: AppRouteGroupKey; label: string }> = [
   { key: 'overview', label: '工作台' },
+  { key: 'validation', label: '验证发布' },
+  { key: 'support', label: '客服支持' },
   { key: 'catalog', label: '内容配置' },
   { key: 'configs', label: '系统配置' },
   { key: 'operations', label: '运营管理' }
@@ -34,6 +39,33 @@ export const appRouteTable: AppRouteDefinition[] = [
     requiresAuth: true,
     description: '汇总用户、生成、支付、奖励、配置和存储链路状态。',
     element: <DashboardPage />
+  },
+  {
+    key: 'server-validation',
+    path: '/validation/server',
+    label: '服务器验证',
+    group: 'validation',
+    requiresAuth: true,
+    description: '集中执行服务器运行检查、接口烟测、导出详情合同和第三方联调门禁。',
+    element: <ServerValidationPage />
+  },
+  {
+    key: 'support-troubleshooting',
+    path: '/support/troubleshooting',
+    label: '客服排障',
+    group: 'support',
+    requiresAuth: true,
+    description: '按用户、订单、任务、流水来源和操作目标快速跳转到运营列表。',
+    element: <SupportTroubleshootingPage />
+  },
+  {
+    key: 'support-tickets',
+    path: '/support/tickets',
+    label: '客服工单',
+    group: 'support',
+    requiresAuth: true,
+    description: '处理小程序用户反馈、问题关联对象和客服回复状态。',
+    element: <SupportTicketsPage />
   },
   {
     key: 'categories',

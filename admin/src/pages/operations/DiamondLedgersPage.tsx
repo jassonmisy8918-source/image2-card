@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 
 import { Button, Descriptions, Drawer, Form, Input, Select, Space, Table, Typography, message } from 'antd';
+import { useSearchParams } from 'react-router-dom';
 
 import { getApiErrorMessage } from '@/api/http';
 import { exportDiamondLedgers, fetchDiamondLedgers } from '@/api/operations';
@@ -14,10 +15,14 @@ import {
   createEmptyPage,
   downloadBlob,
   formatDate,
+  getListQueryFromSearchParams,
+  renderSourceFilterLink,
+  renderUserFilterLink,
   typeTag
 } from './tableHelpers';
 
 export function DiamondLedgersPage(): JSX.Element {
+  const [searchParams] = useSearchParams();
   const [form] = Form.useForm<AdminListQuery>();
   const [page, setPage] = useState<PaginatedData<AdminDiamondLedger>>(createEmptyPage());
   const [loading, setLoading] = useState(false);
@@ -26,10 +31,14 @@ export function DiamondLedgersPage(): JSX.Element {
 
   const getFilters = (): AdminListQuery => form.getFieldsValue();
 
-  const load = async (nextPage = 1, nextPageSize = page.per_page): Promise<void> => {
+  const load = async (
+    nextPage = 1,
+    nextPageSize = page.per_page,
+    filters: AdminListQuery = getFilters()
+  ): Promise<void> => {
     setLoading(true);
     try {
-      setPage(await fetchDiamondLedgers({ ...getFilters(), page: nextPage, per_page: nextPageSize }));
+      setPage(await fetchDiamondLedgers({ ...filters, page: nextPage, per_page: nextPageSize }));
     } catch (error) {
       message.error(getApiErrorMessage(error, '加载钻石流水失败'));
     } finally {
@@ -38,8 +47,10 @@ export function DiamondLedgersPage(): JSX.Element {
   };
 
   useEffect(() => {
-    void load();
-  }, []);
+    const query = getListQueryFromSearchParams(searchParams);
+    form.setFieldsValue(query);
+    void load(Number(query.page ?? 1), Number(query.per_page ?? page.per_page), query);
+  }, [searchParams]);
 
   const resetFilters = (): void => {
     form.resetFields();
@@ -99,6 +110,9 @@ export function DiamondLedgersPage(): JSX.Element {
               ]}
             />
           </Form.Item>
+          <Form.Item name="source_id" label="来源 ID">
+            <Input allowClear style={{ width: 120 }} />
+          </Form.Item>
           <Form.Item name="date_from" label="开始日期">
             <Input allowClear placeholder="YYYY-MM-DD" style={{ width: 140 }} />
           </Form.Item>
@@ -129,7 +143,7 @@ export function DiamondLedgersPage(): JSX.Element {
           }}
           columns={[
             { title: 'ID', dataIndex: 'id', width: 90 },
-            { title: '用户', dataIndex: 'user_id' },
+            { title: '用户', dataIndex: 'user_id', render: (value) => renderUserFilterLink(value) },
             { title: '类型', dataIndex: 'type', render: (value) => typeTag(value) },
             {
               title: '数量',
@@ -143,7 +157,11 @@ export function DiamondLedgersPage(): JSX.Element {
             { title: '变动前余额', dataIndex: 'balance_before', render: (value) => value ?? '-' },
             { title: '变动后余额', dataIndex: 'balance_after', render: (value) => value ?? '-' },
             { title: '来源', dataIndex: 'source_type', render: (value) => (value ? typeTag(value) : '-') },
-            { title: '来源 ID', dataIndex: 'source_id', render: (value) => value ?? '-' },
+            {
+              title: '来源 ID',
+              dataIndex: 'source_id',
+              render: (value, record) => renderSourceFilterLink(record.source_type, value)
+            },
             { title: '时间', dataIndex: 'created_at', render: formatDate },
             {
               title: '操作',
@@ -171,13 +189,13 @@ export function DiamondLedgersPage(): JSX.Element {
           {selected ? (
             <Descriptions column={1} bordered size="small">
               <Descriptions.Item label="流水 ID">{selected.id}</Descriptions.Item>
-              <Descriptions.Item label="用户 ID">{selected.user_id}</Descriptions.Item>
+              <Descriptions.Item label="用户 ID">{renderUserFilterLink(selected.user_id)}</Descriptions.Item>
               <Descriptions.Item label="类型">{typeTag(selected.type)}</Descriptions.Item>
               <Descriptions.Item label="数量">{selected.amount}</Descriptions.Item>
               <Descriptions.Item label="变动前余额">{selected.balance_before ?? '-'}</Descriptions.Item>
               <Descriptions.Item label="变动后余额">{selected.balance_after ?? '-'}</Descriptions.Item>
               <Descriptions.Item label="来源">{selected.source_type ? typeTag(selected.source_type) : '-'}</Descriptions.Item>
-              <Descriptions.Item label="来源 ID">{selected.source_id ?? '-'}</Descriptions.Item>
+              <Descriptions.Item label="来源 ID">{renderSourceFilterLink(selected.source_type, selected.source_id)}</Descriptions.Item>
               <Descriptions.Item label="操作人">{selected.operator_id ?? '-'}</Descriptions.Item>
               <Descriptions.Item label="备注">{selected.remark ?? '-'}</Descriptions.Item>
               <Descriptions.Item label="时间">{formatDate(selected.created_at)}</Descriptions.Item>

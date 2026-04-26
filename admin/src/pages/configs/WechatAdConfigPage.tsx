@@ -7,6 +7,8 @@ import { getApiErrorMessage } from '@/api/http';
 import { PageCard } from '@/components/PageCard';
 import type { WechatAdConfig, WechatAdConfigPayload } from '@/types/config';
 
+import { ConfigValidationHint } from './ConfigValidationHint';
+
 export function WechatAdConfigPage(): JSX.Element {
   const [form] = Form.useForm<WechatAdConfigPayload>();
   const [saving, setSaving] = useState(false);
@@ -74,6 +76,7 @@ export function WechatAdConfigPage(): JSX.Element {
       <Space direction="vertical" size="large" style={{ width: '100%' }}>
         {saveStatus ? <Alert type="success" showIcon message={saveStatus} /> : null}
         {saveError ? <Alert type="error" showIcon message={saveError} /> : null}
+        <ConfigValidationHint configName="微信广告" serverCheckKey="wechat_ad" auditAction="广告位、奖励钻石、每日上限和启用开关" />
         {savedConfig ? (
           <Alert
             type="info"

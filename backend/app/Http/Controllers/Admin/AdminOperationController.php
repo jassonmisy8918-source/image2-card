@@ -35,7 +35,7 @@ class AdminOperationController extends Controller
     public function generationTask(GenerationTask $generationTask): array
     {
         return $this->success([
-            'task' => $this->formatGenerationTask($generationTask->load(['imageType', 'upload', 'generatedImages'])),
+            'task' => $this->formatGenerationTask($generationTask->load(['imageType', 'upload', 'generatedImages', 'resultActions'])),
         ]);
     }
 
@@ -112,6 +112,10 @@ class AdminOperationController extends Controller
             $query->where('source_type', (string) $request->query('source_type'));
         }
 
+        if ($request->filled('source_id')) {
+            $query->where('source_id', (int) $request->query('source_id'));
+        }
+
         return $this->success($query
             ->latest()
             ->paginate($this->perPage($request))
@@ -130,6 +134,10 @@ class AdminOperationController extends Controller
 
         if ($request->filled('source_type')) {
             $query->where('source_type', (string) $request->query('source_type'));
+        }
+
+        if ($request->filled('source_id')) {
+            $query->where('source_id', (int) $request->query('source_id'));
         }
 
         $rows = $query
@@ -265,7 +273,16 @@ class AdminOperationController extends Controller
             $query->whereDate('created_at', '<=', (string) $request->query('date_to'));
         }
 
-        return $this->success($query->latest()->paginate($this->perPage($request))->toArray());
+        return $this->success($query
+            ->latest()
+            ->paginate($this->perPage($request))
+            ->through(fn (AdminOperationLog $log): array => $this->formatAdminOperationLog($log))
+            ->toArray());
+    }
+
+    public function adminOperationLog(AdminOperationLog $adminOperationLog): array
+    {
+        return $this->success(['log' => $this->formatAdminOperationLog($adminOperationLog)]);
     }
 
     public function exportAdminOperationLogs(Request $request): StreamedResponse
@@ -356,6 +373,116 @@ class AdminOperationController extends Controller
         $log->record($request, 'generation_tasks.retry', 'generation_task', (int) $generationTask->id);
 
         return $this->accepted(['task' => $this->formatGenerationTask($generationTask->refresh()->load(['imageType', 'upload', 'generatedImages']))]);
+    }
+
+    public function cancelGenerationTask(
+        GenerationTask $generationTask,
+        Request $request,
+        GenerationService $generation,
+        AdminOperationLogService $log,
+    ): array {
+        $data = $request->validate([
+            'reason' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        $reason = $data['reason'] ?? 'Admin cancelled pending generation task.';
+        $task = $generation->cancel($generationTask, $reason);
+        $log->record($request, 'generation_tasks.cancel', 'generation_task', (int) $generationTask->id, [
+            'reason' => $reason,
+        ]);
+
+        return $this->success(['task' => $this->formatGenerationTask($task->refresh()->load(['imageType', 'upload', 'generatedImages']))]);
+    }
+
+    public function batchCancelGenerationTasks(
+        Request $request,
+        GenerationService $generation,
+        AdminOperationLogService $log,
+    ): array {
+        $data = $request->validate([
+            'ids' => ['required', 'array', 'min:1', 'max:100'],
+            'ids.*' => ['required', 'integer', 'distinct', 'min:1'],
+            'reason' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        $ids = array_values(array_unique(array_map('intval', $data['ids'])));
+        $reason = trim((string) ($data['reason'] ?? ''));
+        $cancelReason = $reason !== '' ? $reason : 'Admin batch cancelled pending generation tasks.';
+        $tasksById = GenerationTask::query()
+            ->whereIn('id', $ids)
+            ->get()
+            ->keyBy('id');
+
+        $succeeded = [];
+        $failed = [];
+
+        foreach ($ids as $id) {
+            /** @var GenerationTask|null $task */
+            $task = $tasksById->get($id);
+            if (! $task instanceof GenerationTask) {
+                $failed[] = [
+                    'id' => $id,
+                    'reason' => 'not_found',
+                ];
+                continue;
+            }
+
+            $previousStatus = (string) $task->status;
+            if (! in_array($previousStatus, ['pending', 'queued'], true)) {
+                $failed[] = [
+                    'id' => (int) $task->id,
+                    'reason' => 'invalid_status',
+                    'status' => $previousStatus,
+                ];
+                continue;
+            }
+
+            try {
+                $cancelled = $generation->cancel($task, $cancelReason);
+            } catch (ValidationException $exception) {
+                $errors = $exception->errors();
+                $failed[] = [
+                    'id' => (int) $task->id,
+                    'reason' => 'invalid_status',
+                    'status' => $previousStatus,
+                    'message' => $errors['task'][0] ?? 'Task could not be cancelled.',
+                ];
+                continue;
+            } catch (\Throwable) {
+                $failed[] = [
+                    'id' => (int) $task->id,
+                    'reason' => 'cancel_failed',
+                    'status' => $previousStatus,
+                ];
+                continue;
+            }
+
+            $succeeded[] = [
+                'id' => (int) $cancelled->id,
+                'previous_status' => $previousStatus,
+                'next_status' => (string) $cancelled->status,
+                'previousStatus' => $previousStatus,
+                'nextStatus' => (string) $cancelled->status,
+            ];
+        }
+
+        $log->record($request, 'generation_tasks.cancel.batch', 'generation_task', null, [
+            'ids' => $ids,
+            'reason' => $cancelReason,
+            'succeeded_count' => count($succeeded),
+            'failed_count' => count($failed),
+            'failed' => $failed,
+        ]);
+
+        return $this->success([
+            'succeeded' => $succeeded,
+            'failed' => $failed,
+            'summary' => [
+                'requested' => count($ids),
+                'succeeded' => count($succeeded),
+                'failed' => count($failed),
+            ],
+        ]);
     }
 
     public function refundGenerationTask(
@@ -483,6 +610,36 @@ class AdminOperationController extends Controller
             'errorMessage' => $log->error_message,
             'createdAt' => $log->created_at?->toIso8601String(),
             'updatedAt' => $log->updated_at?->toIso8601String(),
+        ]);
+    }
+
+    private function formatAdminOperationLog(AdminOperationLog $log): array
+    {
+        $payload = is_array($log->payload) ? $log->payload : [];
+        $admin = is_array($payload['admin'] ?? null) ? $payload['admin'] : null;
+        $input = $payload['input'] ?? null;
+        $inputKeys = is_array($input) ? array_slice(array_keys($input), 0, 20) : [];
+        $summary = [
+            'method' => $payload['method'] ?? null,
+            'path' => $payload['path'] ?? null,
+            'has_input' => is_array($input) ? $input !== [] : $input !== null,
+            'input_keys' => $inputKeys,
+        ];
+
+        return array_merge($log->toArray(), [
+            'admin' => $admin,
+            'method' => $payload['method'] ?? null,
+            'path' => $payload['path'] ?? null,
+            'user_agent' => $payload['user_agent'] ?? null,
+            'input_payload' => $input,
+            'payload_summary' => $summary,
+            'adminUserId' => $log->admin_user_id,
+            'targetType' => $log->target_type,
+            'targetId' => $log->target_id,
+            'userAgent' => $payload['user_agent'] ?? null,
+            'inputPayload' => $input,
+            'payloadSummary' => $summary,
+            'createdAt' => $log->created_at?->toIso8601String(),
         ]);
     }
 }

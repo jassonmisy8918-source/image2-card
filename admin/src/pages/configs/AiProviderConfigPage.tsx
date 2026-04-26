@@ -7,6 +7,7 @@ import { getApiErrorMessage } from '@/api/http';
 import { PageCard } from '@/components/PageCard';
 import type { AiProviderConfig, AiProviderConfigPayload } from '@/types/config';
 
+import { ConfigValidationHint } from './ConfigValidationHint';
 import { normalizeOptionalString, parseJsonField, stringifyJsonField } from './formHelpers';
 
 const { TextArea } = Input;
@@ -104,6 +105,7 @@ export function AiProviderConfigPage(): JSX.Element {
       <Space direction="vertical" size="large" style={{ width: '100%' }}>
         {saveStatus ? <Alert type="success" showIcon message={saveStatus} /> : null}
         {saveError ? <Alert type="error" showIcon message={saveError} /> : null}
+        <ConfigValidationHint configName="AI 服务商" serverCheckKey="ai_provider" auditAction="AI Key 状态、启用开关和模型变更" />
         {savedConfig ? (
           <Alert
             type="info"

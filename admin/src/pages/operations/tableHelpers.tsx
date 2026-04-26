@@ -1,6 +1,8 @@
 import { Space, Tag, Typography } from 'antd';
+import { Link } from 'react-router-dom';
 
 import type { PaginatedData } from '@/types/api';
+import type { AdminListQuery } from '@/types/operations';
 
 export function createEmptyPage<T>(): PaginatedData<T> {
   return {
@@ -82,7 +84,7 @@ export async function copyJsonToClipboard(value: unknown): Promise<void> {
 }
 
 const successStatuses = new Set(['paid', 'done', 'succeeded', 'granted', 'enabled', 'active', 'success']);
-const warningStatuses = new Set(['pending', 'queued', 'processing', 'created', 'notpay', 'userpaying', 'refunding', 'refund_pending']);
+const warningStatuses = new Set(['pending', 'queued', 'processing', 'created', 'notpay', 'userpaying', 'refunding', 'refund_pending', 'open']);
 const dangerStatuses = new Set(['failed', 'cancelled', 'closed', 'revoked', 'payerror', 'abnormal', 'refunded', 'disabled', 'error', 'timeout', 'refund_failed']);
 
 const statusText: Record<string, string> = {
@@ -122,6 +124,7 @@ const typeText: Record<string, string> = {
   first_generation: '首次生成',
   first_recharge: '首次充值',
   generation: '生成消费',
+  generation_task: '生成任务',
   invite: '邀请奖励',
   invite_relation: '邀请关系',
   manual: '人工调整',
@@ -158,6 +161,128 @@ export function formatCents(cents?: number | null): string {
 
 export function formatDate(value?: string | null): string {
   return value || '-';
+}
+
+const queryKeys: Array<keyof AdminListQuery> = [
+  'page',
+  'per_page',
+  'keyword',
+  'status',
+  'type',
+  'payment_channel',
+  'user_id',
+  'package_id',
+  'image_type_id',
+  'source_type',
+  'source_id',
+  'target_type',
+  'target_id',
+  'provider_id',
+  'category',
+  'priority',
+  'related_type',
+  'related_id',
+  'date_from',
+  'date_to'
+];
+
+export function getListQueryFromSearchParams(searchParams: URLSearchParams): AdminListQuery {
+  const query: AdminListQuery = {};
+
+  for (const key of queryKeys) {
+    const value = searchParams.get(key);
+    if (value) {
+      query[key] = value;
+    }
+  }
+
+  return query;
+}
+
+export function operationFilterPath(path: string, params: AdminListQuery): string {
+  const searchParams = new URLSearchParams();
+
+  for (const [key, value] of Object.entries(params)) {
+    if (value !== undefined && value !== null && value !== '') {
+      searchParams.set(key, String(value));
+    }
+  }
+
+  const query = searchParams.toString();
+  return query ? `${path}?${query}` : path;
+}
+
+export function renderFilterLink(
+  value: number | string | null | undefined,
+  path: string,
+  params: AdminListQuery,
+  label?: string
+): JSX.Element | string {
+  if (value === undefined || value === null || value === '') {
+    return '-';
+  }
+
+  return <Link to={operationFilterPath(path, params)}>{label ?? value}</Link>;
+}
+
+export function renderUserFilterLink(value: number | string | null | undefined): JSX.Element | string {
+  return renderFilterLink(value, '/operations/users', { keyword: value ?? undefined });
+}
+
+export function renderOrderFilterLink(value: number | string | null | undefined): JSX.Element | string {
+  return renderFilterLink(value, '/operations/orders', { keyword: value ?? undefined });
+}
+
+export function renderTaskFilterLink(value: number | string | null | undefined): JSX.Element | string {
+  return renderFilterLink(value, '/operations/generation-tasks', { keyword: value ?? undefined });
+}
+
+export function renderSourceFilterLink(
+  sourceType: string | null | undefined,
+  sourceId: number | string | null | undefined
+): JSX.Element | string {
+  if (sourceId === undefined || sourceId === null || sourceId === '') {
+    return '-';
+  }
+
+  if (sourceType === 'payment_order') {
+    return renderOrderFilterLink(sourceId);
+  }
+
+  if (sourceType === 'generation' || sourceType === 'generation_task') {
+    return renderTaskFilterLink(sourceId);
+  }
+
+  return renderFilterLink(sourceId, '/operations/reward-records', {
+    source_type: sourceType ?? undefined,
+    source_id: sourceId
+  });
+}
+
+export function renderTargetFilterLink(
+  targetType: string | null | undefined,
+  targetId: number | string | null | undefined
+): JSX.Element | string {
+  if (targetId === undefined || targetId === null || targetId === '') {
+    return '-';
+  }
+
+  if (targetType === 'user') {
+    return renderUserFilterLink(targetId);
+  }
+
+  if (targetType === 'payment_order') {
+    return renderOrderFilterLink(targetId);
+  }
+
+  if (targetType === 'generation_task') {
+    return renderTaskFilterLink(targetId);
+  }
+
+  return renderFilterLink(targetId, '/operations/admin-operation-logs', {
+    target_type: targetType ?? undefined,
+    target_id: targetId
+  });
 }
 
 export function renderJsonPreview(value: unknown, emptyText = '-'): JSX.Element {

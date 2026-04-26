@@ -7,6 +7,8 @@ import { getApiErrorMessage } from '@/api/http';
 import { PageCard } from '@/components/PageCard';
 import type { MiniappConfigPayload, MiniappRuntimeConfig } from '@/types/config';
 
+import { ConfigValidationHint } from './ConfigValidationHint';
+
 const { TextArea } = Input;
 
 const defaultConfig: MiniappRuntimeConfig = {
@@ -692,6 +694,7 @@ export function MiniappConfigPage(): JSX.Element {
       <Space direction="vertical" size="large" style={{ width: '100%' }}>
         {saveStatus ? <Alert type="success" showIcon message={saveStatus} /> : null}
         {saveError ? <Alert type="error" showIcon message={saveError} /> : null}
+        <ConfigValidationHint configName="小程序运行时配置" serverCheckKey="miniapp_runtime" auditAction="公开文案、入口开关和安全边界说明" />
         <Alert
           type="info"
           showIcon

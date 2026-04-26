@@ -7,6 +7,7 @@ import { getApiErrorMessage } from '@/api/http';
 import { PageCard } from '@/components/PageCard';
 import type { WechatPayCertificateDownloadResult, WechatPayConfig, WechatPayConfigPayload } from '@/types/config';
 
+import { ConfigValidationHint } from './ConfigValidationHint';
 import { normalizeOptionalString } from './formHelpers';
 
 const MASKED_PEM_VALUE = '[configured_pem]';
@@ -115,6 +116,11 @@ export function WechatPayConfigPage(): JSX.Element {
       <Space direction="vertical" size="large" style={{ width: '100%' }}>
         {saveStatus ? <Alert type="success" showIcon message={saveStatus} /> : null}
         {saveError ? <Alert type="error" showIcon message={saveError} /> : null}
+        <ConfigValidationHint
+          configName="微信支付"
+          serverCheckKey="wechat_pay"
+          auditAction="API v3 Key 状态、商户私钥、平台证书、回调地址和证书下载"
+        />
         {savedConfig ? (
           <Alert
             type="info"

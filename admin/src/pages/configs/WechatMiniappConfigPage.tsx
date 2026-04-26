@@ -7,6 +7,7 @@ import { getApiErrorMessage } from '@/api/http';
 import { PageCard } from '@/components/PageCard';
 import type { WechatMiniappConfig, WechatMiniappConfigPayload } from '@/types/config';
 
+import { ConfigValidationHint } from './ConfigValidationHint';
 import { normalizeOptionalString } from './formHelpers';
 
 export function WechatMiniappConfigPage(): JSX.Element {
@@ -71,6 +72,11 @@ export function WechatMiniappConfigPage(): JSX.Element {
       <Space direction="vertical" size="large" style={{ width: '100%' }}>
         {saveStatus ? <Alert type="success" showIcon message={saveStatus} /> : null}
         {error ? <Alert type="error" showIcon message={error} /> : null}
+        <ConfigValidationHint
+          configName="微信小程序"
+          serverCheckKey="wechat_miniapp"
+          auditAction="AppSecret 状态、微信登录开关和模拟登录开关"
+        />
         <Alert
           type="info"
           showIcon

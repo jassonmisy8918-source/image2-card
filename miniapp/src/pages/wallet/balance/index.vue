@@ -23,7 +23,7 @@
       <text class="section-title">{{ configStore.config.recharge.title }}</text>
       <text class="section-subtitle">{{ configStore.config.recharge.subtitle }}</text>
       <view v-if="loadingPackages" class="card">
-        <text class="meta-text">套餐加载中...</text>
+        <text class="meta-text">{{ configStore.config.recharge.packages_loading_text }}</text>
       </view>
       <view v-else-if="packages.length" class="package-grid">
         <view
@@ -34,22 +34,34 @@
         >
           <text class="package-title">{{ item.name }}</text>
           <text class="package-diamonds">💎 {{ packageDiamonds(item) }}</text>
-          <text v-if="packageBonus(item)" class="package-bonus">赠送 {{ packageBonus(item) }} 钻石</text>
+          <text v-if="packageBonus(item)" class="package-bonus">
+            {{ configStore.config.recharge.package_bonus_prefix }} {{ packageBonus(item) }} {{ configStore.diamondUnit }}
+          </text>
+          <text v-if="item.description" class="package-description">{{ item.description }}</text>
           <text class="package-price">{{ formatCents(packageAmount(item)) }}</text>
         </view>
       </view>
       <view v-else-if="packagesError" class="stack">
         <EmptyState :text="packagesError" />
-        <button class="secondary-button" @tap="loadPackages">重新加载套餐</button>
+        <button class="secondary-button" @tap="loadPackages">{{ configStore.config.recharge.reload_packages_text }}</button>
       </view>
-      <EmptyState v-else text="暂无可用充值套餐" />
+      <EmptyState v-else :text="configStore.config.recharge.packages_empty_text" />
     </view>
 
     <view class="card stack payment-card">
       <view class="row-between">
-        <text class="title-sm">{{ configStore.config.recharge.payment_title }}</text>
+        <text class="title-sm">{{ selectedPackage ? configStore.config.recharge.package_rules_title : configStore.config.recharge.payment_title }}</text>
         <text class="status-pill status-pill--success">{{ configStore.config.recharge.payment_method_text }}</text>
       </view>
+      <template v-if="selectedPackage">
+        <text class="meta-text">
+          {{ selectedPackage.name }}：{{ packageDiamonds(selectedPackage) }} {{ configStore.diamondUnit }}，支付 {{ formatCents(packageAmount(selectedPackage)) }}
+        </text>
+        <text v-if="packageBonus(selectedPackage)" class="meta-text">
+          {{ configStore.config.recharge.package_bonus_prefix }} {{ packageBonus(selectedPackage) }} {{ configStore.diamondUnit }}
+        </text>
+        <text v-if="selectedPackage.description" class="meta-text">{{ selectedPackage.description }}</text>
+      </template>
       <text class="meta-text">{{ configStore.config.recharge.payment_security_text }}</text>
     </view>
 
@@ -65,7 +77,7 @@ import { computed, onMounted, ref } from 'vue';
 import { createRechargeOrder, extractPaymentParams, fetchBalance, fetchRechargePackages, requestWechatPayment } from '@/api';
 import EmptyState from '@/components/EmptyState.vue';
 import { useConfigStore, useUserStore } from '@/stores';
-import type { BalanceOverview, RechargePackage } from '@/types';
+import type { BalanceOverview, RechargeOrderResult, RechargePackage } from '@/types';
 
 type PaymentNoticeType = 'success' | 'warning' | 'danger';
 
@@ -138,7 +150,7 @@ async function loadPackages() {
     selectedPackageId.value = packages.value[0] ? String(packages.value[0].id) : '';
   } catch {
     packages.value = [];
-    packagesError.value = '充值套餐加载失败，请稍后重试';
+    packagesError.value = configStore.config.recharge.packages_error_text;
   } finally {
     loadingPackages.value = false;
   }
@@ -157,9 +169,11 @@ async function pay() {
   paying.value = true;
   paymentNotice.value = null;
   let orderCreated = false;
+  let orderId: string | number | undefined;
   try {
     const result = await createRechargeOrder(selectedPackage.value.id);
     orderCreated = true;
+    orderId = result.order?.id;
     const paymentParams = extractPaymentParams(result);
 
     if (!paymentParams) {
@@ -168,7 +182,7 @@ async function pay() {
         title: '订单已创建',
         status: '待同步',
         description: '后端暂未返回支付参数，已刷新余额，可到订单记录查看最新状态。',
-        targetUrl: '/pages/orders/index?fromPayment=pending'
+        targetUrl: paymentTargetUrl('pending', result)
       });
       return;
     }
@@ -178,8 +192,8 @@ async function pay() {
       type: 'success',
       title: '支付成功',
       status: '同步中',
-      description: '正在同步后端订单和钻石余额，稍后将进入充值记录页查看到账结果。',
-      targetUrl: '/pages/recharge-records/index?fromPayment=success'
+      description: '正在同步后端订单和钻石余额，稍后将进入订单详情查看到账结果。',
+      targetUrl: paymentTargetUrl('success', result)
     });
   } catch (error) {
     if (!orderCreated) {
@@ -198,7 +212,7 @@ async function pay() {
       title: '支付未完成',
       status: '待确认',
       description: '已刷新余额，支付结果以后端订单同步为准，可在订单记录中继续查看。',
-      targetUrl: '/pages/orders/index?fromPayment=failed'
+      targetUrl: paymentTargetUrl('failed', orderId)
     });
   } finally {
     paying.value = false;
@@ -219,6 +233,16 @@ async function syncPaymentResult(notice: PaymentNotice) {
 
 function goPaymentRecords(url: string) {
   uni.navigateTo({ url });
+}
+
+function paymentTargetUrl(fromPayment: 'success' | 'pending' | 'failed', source?: RechargeOrderResult | string | number): string {
+  const orderId = typeof source === 'object' ? source.order?.id : source;
+  const query = [`fromPayment=${fromPayment}`];
+  if (orderId !== undefined && orderId !== null && String(orderId).length > 0) {
+    query.push(`orderId=${encodeURIComponent(String(orderId))}`);
+  }
+
+  return `/pages/orders/index?${query.join('&')}`;
 }
 
 function packageDiamonds(item: RechargePackage): number {
@@ -283,12 +307,20 @@ function formatCents(cents: number): string {
 }
 
 .package-bonus,
+.package-description,
 .package-price {
   display: block;
   margin-top: 8rpx;
   font-size: 24rpx;
   line-height: 36rpx;
   color: $text-muted;
+}
+
+.package-description {
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
 }
 
 .payment-card {

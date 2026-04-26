@@ -14,12 +14,14 @@
 
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue';
+import { onLoad } from '@dcloudio/uni-app';
 
 import { useAuthStore, useConfigStore } from '@/stores';
 
 const auth = useAuthStore();
 const configStore = useConfigStore();
 const loading = ref(false);
+const inviteCode = ref('');
 const loginText = computed(() => ({
   title: configStore.config.login.title || configStore.config.app_name || 'AI 绘图',
   subtitle: configStore.config.login.subtitle || '微信登录后即可创作头像、写真和证件照。',
@@ -31,10 +33,15 @@ onMounted(() => {
   void configStore.loadConfig();
 });
 
+onLoad((query) => {
+  const code = typeof query?.inviteCode === 'string' ? query.inviteCode : typeof query?.invite_code === 'string' ? query.invite_code : '';
+  inviteCode.value = code.trim();
+});
+
 async function handleLogin() {
   loading.value = true;
   try {
-    await auth.login();
+    await auth.login(inviteCode.value || undefined);
     uni.switchTab({ url: '/pages/home/index' });
   } catch {
     uni.showToast({ title: '登录失败，请稍后重试', icon: 'none' });

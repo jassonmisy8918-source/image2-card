@@ -31,17 +31,19 @@ class InviteService
             ->latest()
             ->limit(10)
             ->get()
-            ->map(fn (RewardRecord $record): array => ApiContract::rewardRecord($record->toArray(), 'Invite reward'));
+            ->map(fn (RewardRecord $record): array => ApiContract::rewardRecord($record->toArray(), '邀请奖励'));
 
         $rule = RewardRule::query()->where('type', 'invite')->first();
         $rewardDiamonds = $rule !== null && $rule->is_enabled ? (int) $rule->diamonds : 0;
-        $rules = [
-            '好友使用你的邀请码注册后，系统按后台邀请规则发放钻石奖励。',
-            '同一好友只会结算一次邀请奖励。',
-            '奖励到账以服务端结算记录为准。',
-        ];
 
-        return ApiContract::inviteProfile($user, $inviteCount, $rewardedCount, $latestRewards, $rewardDiamonds, $rules);
+        return ApiContract::inviteProfile(
+            $user,
+            $inviteCount,
+            $rewardedCount,
+            $latestRewards,
+            $rewardDiamonds,
+            $this->inviteRuleLines($rule, $rewardDiamonds),
+        );
     }
 
     public function grantInviteReward(User $invitee): ?array
@@ -77,5 +79,27 @@ class InviteService
 
             return $reward;
         });
+    }
+
+    private function inviteRuleLines(?RewardRule $rule, int $rewardDiamonds): array
+    {
+        if ($rule === null || ! $rule->is_enabled || $rewardDiamonds <= 0) {
+            return ['邀请奖励当前未启用。'];
+        }
+
+        $lines = [
+            '邀请新用户注册后可领取 ' . $rewardDiamonds . ' 钻石。',
+            '同一被邀请用户最多结算一次邀请奖励。',
+        ];
+        $limits = is_array($rule->claim_limits) ? $rule->claim_limits : [];
+        $dailyLimit = isset($limits['daily_limit']) && is_numeric($limits['daily_limit'])
+            ? (int) $limits['daily_limit']
+            : 0;
+
+        if ($dailyLimit > 0) {
+            $lines[] = '每位邀请人每日最多结算 ' . $dailyLimit . ' 次邀请奖励。';
+        }
+
+        return $lines;
     }
 }

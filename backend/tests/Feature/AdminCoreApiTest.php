@@ -529,6 +529,73 @@ class AdminCoreApiTest extends TestCase
         $this->assertStringNotContainsString('signature_algorithm', $json);
     }
 
+    public function test_admin_system_health_reports_readiness_without_secret_values(): void
+    {
+        $this->withAdminToken()->putJson('/admin/configs/ai-provider', [
+            'name' => 'default',
+            'base_url' => 'https://api.openai.com',
+            'api_key' => 'sk-health-secret',
+            'model' => 'gpt-image-1',
+            'is_enabled' => true,
+        ])->assertOk();
+
+        $this->withAdminToken()->putJson('/admin/configs/cos', [
+            'secret_id' => 'AKIDHEALTH',
+            'secret_key' => 'cos-health-secret',
+            'bucket' => 'images-1250000000',
+            'region' => 'ap-guangzhou',
+            'is_enabled' => true,
+        ])->assertOk();
+
+        $this->withAdminToken()->putJson('/admin/configs/wechat-miniapp', [
+            'app_id' => 'wxhealthminiapp',
+            'app_secret' => 'miniapp-health-secret',
+            'is_enabled' => true,
+            'allow_mock_login' => false,
+        ])->assertOk();
+
+        $this->withAdminToken()->putJson('/admin/configs/wechat-pay', [
+            'mch_id' => '1900000001',
+            'app_id' => 'wxhealthpay',
+            'api_v3_key' => 'pay-health-secret',
+            'certificate_serial_no' => 'HEALTHCERT',
+            'private_key_path' => '/secure/apiclient_key.pem',
+            'platform_certificate_path' => '/secure/platform_cert.pem',
+            'notify_url' => 'https://api.example.com/api/wechat-pay/notify',
+            'is_enabled' => true,
+        ])->assertOk();
+
+        $this->withAdminToken()->putJson('/admin/configs/wechat-ad', [
+            'app_id' => 'wxhealthad',
+            'rewarded_video_ad_unit_id' => 'adunit-health',
+            'reward_diamonds' => 8,
+            'daily_limit' => 3,
+            'is_enabled' => true,
+        ])->assertOk();
+
+        $response = $this->withAdminToken()
+            ->getJson('/admin/system/health')
+            ->assertOk()
+            ->assertJsonPath('data.database.status', 'ok')
+            ->assertJsonPath('data.configs.ai_provider.status', 'ready')
+            ->assertJsonPath('data.configs.cos.status', 'ready')
+            ->assertJsonPath('data.configs.wechat_miniapp.status', 'ready')
+            ->assertJsonPath('data.configs.wechat_pay.status', 'ready')
+            ->assertJsonPath('data.configs.wechat_ad.status', 'ready')
+            ->assertJsonPath('data.configs.ai_provider.has_api_key', true)
+            ->assertJsonPath('data.configs.cos.has_secret_key', true)
+            ->assertJsonPath('data.configs.wechat_pay.has_api_v3_key', true);
+
+        $json = json_encode($response->json('data'), JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);
+        $this->assertStringNotContainsString('sk-health-secret', $json);
+        $this->assertStringNotContainsString('cos-health-secret', $json);
+        $this->assertStringNotContainsString('miniapp-health-secret', $json);
+        $this->assertStringNotContainsString('pay-health-secret', $json);
+        $this->assertStringNotContainsString('api_key_encrypted', $json);
+        $this->assertStringNotContainsString('secret_key_encrypted', $json);
+        $this->assertStringNotContainsString('api_v3_key_encrypted', $json);
+    }
+
     public function test_reward_rule_update_persists_conditions_and_limits(): void
     {
         $response = $this->withAdminToken()->putJson('/admin/reward-rules/registration', [

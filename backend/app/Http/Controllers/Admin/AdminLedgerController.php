@@ -28,6 +28,10 @@ class AdminLedgerController extends Controller
             $query->where('source_type', (string) $request->query('source_type'));
         }
 
+        if ($request->filled('source_id')) {
+            $query->where('source_id', (int) $request->query('source_id'));
+        }
+
         if ($request->filled('date_from')) {
             $query->whereDate('created_at', '>=', (string) $request->query('date_from'));
         }
@@ -57,6 +61,10 @@ class AdminLedgerController extends Controller
 
         if ($request->filled('source_type')) {
             $query->where('source_type', (string) $request->query('source_type'));
+        }
+
+        if ($request->filled('source_id')) {
+            $query->where('source_id', (int) $request->query('source_id'));
         }
 
         if ($request->filled('date_from')) {

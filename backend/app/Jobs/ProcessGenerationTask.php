@@ -14,6 +14,7 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
+use Illuminate\Support\Facades\DB;
 use Throwable;
 
 class ProcessGenerationTask implements ShouldQueue
@@ -34,8 +35,21 @@ class ProcessGenerationTask implements ShouldQueue
         RewardService $rewards,
     ): void
     {
-        $task = GenerationTask::query()->findOrFail($this->taskId);
-        $task->forceFill(['status' => 'processing', 'started_at' => now()])->save();
+        $task = DB::transaction(function (): ?GenerationTask {
+            $lockedTask = GenerationTask::query()->lockForUpdate()->findOrFail($this->taskId);
+
+            if (! in_array($lockedTask->status, ['pending', 'queued'], true)) {
+                return null;
+            }
+
+            $lockedTask->forceFill(['status' => 'processing', 'started_at' => now()])->save();
+
+            return $lockedTask;
+        });
+
+        if ($task === null) {
+            return;
+        }
 
         try {
             $result = $provider->generate($task);

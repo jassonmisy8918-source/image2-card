@@ -6,14 +6,33 @@ namespace App\Support;
 
 use App\Models\AdRewardRecord;
 use App\Models\DiamondLedger;
+use App\Models\GenerationResultAction;
 use App\Models\GenerationTask;
 use App\Models\PaymentOrder;
 use App\Models\RechargePackage;
+use App\Models\RewardRule;
+use App\Models\SupportTicket;
 use App\Models\User;
 use Illuminate\Support\Collection;
 
 final class ApiContract
 {
+    public const REWARD_RULE_TYPES = [
+        'registration',
+        'invite',
+        'first_generation',
+        'first_recharge',
+        'ad',
+    ];
+
+    private const REWARD_RULE_LABELS = [
+        'registration' => '注册奖励',
+        'invite' => '邀请奖励',
+        'first_generation' => '首次生成奖励',
+        'first_recharge' => '首充奖励',
+        'ad' => '广告奖励',
+    ];
+
     public static function rechargePackage(RechargePackage $package): array
     {
         return array_merge($package->toArray(), [
@@ -120,7 +139,12 @@ final class ApiContract
         $imageType = $task->relationLoaded('imageType') ? $task->imageType : null;
         $upload = $task->relationLoaded('upload') ? $task->upload : null;
         $generatedImages = $task->relationLoaded('generatedImages') ? $task->generatedImages : collect();
+        $resultActions = $task->relationLoaded('resultActions') ? $task->resultActions : collect();
         $imageUrls = $generatedImages->pluck('url')->filter()->values()->all();
+        $actionData = $resultActions
+            ->map(static fn (GenerationResultAction $action): array => self::generationResultAction($action))
+            ->values()
+            ->all();
         $completedAt = $task->finished_at?->toIso8601String();
         $requestPayload = is_array($task->request_payload) ? $task->request_payload : [];
         $inputParams = is_array($requestPayload['input_params'] ?? null) ? $requestPayload['input_params'] : [];
@@ -145,6 +169,7 @@ final class ApiContract
             'result_images' => $imageUrls,
             'generated_images' => $imageUrls,
             'stored_images' => $imageUrls,
+            'result_actions' => $actionData,
             'completed_at' => $completedAt,
             'queued_at' => $task->queued_at?->toIso8601String(),
             'started_at' => $task->started_at?->toIso8601String(),
@@ -160,6 +185,7 @@ final class ApiContract
             'resultImages' => $imageUrls,
             'generatedImages' => $imageUrls,
             'storedImages' => $imageUrls,
+            'resultActions' => $actionData,
             'failureReason' => $task->failure_reason,
             'completedAt' => $completedAt,
             'queuedAt' => $task->queued_at?->toIso8601String(),
@@ -170,12 +196,100 @@ final class ApiContract
         ]);
     }
 
+    public static function generationResultAction(GenerationResultAction $action): array
+    {
+        return [
+            'id' => $action->id,
+            'generation_task_id' => $action->generation_task_id,
+            'generated_image_id' => $action->generated_image_id,
+            'action' => $action->action,
+            'result_index' => $action->result_index,
+            'channel' => $action->channel,
+            'scene' => $action->scene,
+            'client_event_id' => $action->client_event_id,
+            'metadata' => $action->metadata,
+            'created_at' => $action->created_at?->toIso8601String(),
+            'generationTaskId' => $action->generation_task_id,
+            'generatedImageId' => $action->generated_image_id,
+            'resultIndex' => $action->result_index,
+            'clientEventId' => $action->client_event_id,
+            'createdAt' => $action->created_at?->toIso8601String(),
+        ];
+    }
+
+    public static function supportTicket(SupportTicket $ticket, bool $includeOperationalContext = false): array
+    {
+        $user = $ticket->relationLoaded('user') ? $ticket->user : null;
+        $handler = $ticket->relationLoaded('handler') ? $ticket->handler : null;
+        $handledAt = $ticket->handled_at?->toIso8601String();
+        $closedAt = $ticket->closed_at?->toIso8601String();
+        $createdAt = $ticket->created_at?->toIso8601String();
+        $updatedAt = $ticket->updated_at?->toIso8601String();
+
+        $data = [
+            'id' => $ticket->id,
+            'user_id' => $ticket->user_id,
+            'category' => $ticket->category,
+            'status' => $ticket->status,
+            'priority' => $ticket->priority,
+            'subject' => $ticket->subject,
+            'content' => $ticket->content,
+            'contact' => $ticket->contact,
+            'related_type' => $ticket->related_type,
+            'related_id' => $ticket->related_id,
+            'client_context' => $ticket->client_context,
+            'admin_reply' => $ticket->admin_reply,
+            'handled_at' => $handledAt,
+            'closed_at' => $closedAt,
+            'created_at' => $createdAt,
+            'updated_at' => $updatedAt,
+            'userId' => $ticket->user_id,
+            'relatedType' => $ticket->related_type,
+            'relatedId' => $ticket->related_id,
+            'clientContext' => $ticket->client_context,
+            'adminReply' => $ticket->admin_reply,
+            'handledAt' => $handledAt,
+            'closedAt' => $closedAt,
+            'createdAt' => $createdAt,
+            'updatedAt' => $updatedAt,
+        ];
+
+        if (! $includeOperationalContext) {
+            return $data;
+        }
+
+        $userSummary = $user instanceof User ? [
+            'id' => $user->id,
+            'nickname' => $user->nickname,
+            'invite_code' => $user->invite_code,
+            'inviteCode' => $user->invite_code,
+            'diamond_balance' => $user->diamond_balance,
+            'diamondBalance' => $user->diamond_balance,
+            'status' => $user->status,
+        ] : null;
+        $handlerSummary = $handler ? [
+            'id' => $handler->id,
+            'name' => $handler->name,
+            'email' => $handler->email,
+        ] : null;
+
+        return array_merge($data, [
+            'user' => $userSummary,
+            'handler' => $handlerSummary,
+            'handled_by_admin_user_id' => $ticket->handled_by_admin_user_id,
+            'handledByAdminUserId' => $ticket->handled_by_admin_user_id,
+            'admin_note' => $ticket->admin_note,
+            'adminNote' => $ticket->admin_note,
+        ]);
+    }
+
     public static function adRewardProfile(
         bool $isEnabled,
         string $adUnitId,
         int $rewardDiamonds,
         int $dailyLimit,
         int $todayClaimed,
+        array $rules = [],
     ): array {
         $remainingToday = $dailyLimit <= 0 ? null : max(0, $dailyLimit - $todayClaimed);
         $canClaim = $isEnabled && $rewardDiamonds > 0 && ($dailyLimit <= 0 || $todayClaimed < $dailyLimit);
@@ -188,7 +302,7 @@ final class ApiContract
             'today_claimed' => $todayClaimed,
             'remaining_today' => $remainingToday,
             'can_claim' => $canClaim,
-            'rules' => [],
+            'rules' => $rules,
             'isEnabled' => $isEnabled,
             'adUnitId' => $adUnitId,
             'rewardDiamonds' => $rewardDiamonds,
@@ -196,6 +310,64 @@ final class ApiContract
             'todayClaimed' => $todayClaimed,
             'remainingToday' => $remainingToday,
             'canClaim' => $canClaim,
+        ];
+    }
+
+    public static function rewardRule(?RewardRule $rule, string $type): array
+    {
+        $data = $rule?->toArray() ?? [
+            'id' => null,
+            'type' => $type,
+            'is_enabled' => false,
+            'diamonds' => 0,
+            'trigger_conditions' => null,
+            'claim_limits' => null,
+            'created_at' => null,
+            'updated_at' => null,
+        ];
+        $isEnabled = (bool) ($data['is_enabled'] ?? false);
+        $diamonds = (int) ($data['diamonds'] ?? 0);
+        $triggerConditions = self::redactSensitiveArray(is_array($data['trigger_conditions'] ?? null) ? $data['trigger_conditions'] : []);
+        $claimLimits = self::redactSensitiveArray(is_array($data['claim_limits'] ?? null) ? $data['claim_limits'] : []);
+        $createdAt = $rule?->created_at?->toIso8601String() ?? $data['created_at'] ?? null;
+        $updatedAt = $rule?->updated_at?->toIso8601String() ?? $data['updated_at'] ?? null;
+
+        return array_merge($data, [
+            'label' => self::rewardRuleLabel($type),
+            'title' => self::rewardRuleLabel($type),
+            'is_enabled' => $isEnabled,
+            'diamonds' => $diamonds,
+            'reward_diamonds' => $diamonds,
+            'trigger_conditions' => $triggerConditions,
+            'claim_limits' => $claimLimits,
+            'created_at' => $createdAt,
+            'updated_at' => $updatedAt,
+            'isEnabled' => $isEnabled,
+            'rewardDiamonds' => $diamonds,
+            'triggerConditions' => $triggerConditions,
+            'claimLimits' => $claimLimits,
+            'createdAt' => $createdAt,
+            'updatedAt' => $updatedAt,
+        ]);
+    }
+
+    public static function publicRewardRule(?RewardRule $rule, string $type): array
+    {
+        $formatted = self::rewardRule($rule, $type);
+
+        return [
+            'type' => $type,
+            'label' => $formatted['label'],
+            'title' => $formatted['title'],
+            'is_enabled' => $formatted['is_enabled'],
+            'diamonds' => $formatted['diamonds'],
+            'reward_diamonds' => $formatted['reward_diamonds'],
+            'trigger_conditions' => $formatted['trigger_conditions'],
+            'claim_limits' => $formatted['claim_limits'],
+            'isEnabled' => $formatted['isEnabled'],
+            'rewardDiamonds' => $formatted['rewardDiamonds'],
+            'triggerConditions' => $formatted['triggerConditions'],
+            'claimLimits' => $formatted['claimLimits'],
         ];
     }
 
@@ -311,5 +483,38 @@ final class ApiContract
         }
 
         return $ledger->amount >= 0 ? 'reward' : 'generation';
+    }
+
+    private static function rewardRuleLabel(string $type): string
+    {
+        return self::REWARD_RULE_LABELS[$type] ?? $type;
+    }
+
+    private static function redactSensitiveArray(array $payload): array
+    {
+        $redacted = [];
+        foreach ($payload as $key => $value) {
+            if (is_string($key) && self::isSensitiveOutputKey($key)) {
+                $redacted[$key] = '[redacted]';
+
+                continue;
+            }
+
+            $redacted[$key] = is_array($value) ? self::redactSensitiveArray($value) : $value;
+        }
+
+        return $redacted;
+    }
+
+    private static function isSensitiveOutputKey(string $key): bool
+    {
+        $normalized = str_replace(['-', '.'], '_', strtolower($key));
+        foreach (['api_key', 'apikey', 'api_v3_key', 'authorization', 'password', 'private_key', 'secret', 'token'] as $fragment) {
+            if (str_contains($normalized, $fragment)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 }

@@ -41,5 +41,10 @@ class GenerationTask extends BaseModel
     {
         return $this->hasMany(GeneratedImage::class);
     }
+
+    public function resultActions(): HasMany
+    {
+        return $this->hasMany(GenerationResultAction::class)->latest();
+    }
 }
 

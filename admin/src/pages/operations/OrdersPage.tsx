@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 
 import { Button, Descriptions, Drawer, Form, Input, Modal, Select, Space, Table, message } from 'antd';
+import { useSearchParams } from 'react-router-dom';
 
 import { getApiErrorMessage } from '@/api/http';
 import { closeOrder, exportOrders, fetchOrder, fetchOrders, queryOrderRefund, refundOrder, syncOrder } from '@/api/operations';
@@ -15,11 +16,17 @@ import {
   downloadBlob,
   formatCents,
   formatDate,
+  getListQueryFromSearchParams,
   renderJsonBlock,
-  statusTag
+  renderOrderFilterLink,
+  renderSourceFilterLink,
+  renderUserFilterLink,
+  statusTag,
+  typeTag
 } from './tableHelpers';
 
 export function OrdersPage(): JSX.Element {
+  const [searchParams] = useSearchParams();
   const [form] = Form.useForm<AdminListQuery>();
   const [page, setPage] = useState<PaginatedData<AdminOrder>>(createEmptyPage());
   const [loading, setLoading] = useState(false);
@@ -29,10 +36,14 @@ export function OrdersPage(): JSX.Element {
 
   const getFilters = (): AdminListQuery => form.getFieldsValue();
 
-  const load = async (nextPage = 1, nextPageSize = page.per_page): Promise<void> => {
+  const load = async (
+    nextPage = 1,
+    nextPageSize = page.per_page,
+    filters: AdminListQuery = getFilters()
+  ): Promise<void> => {
     setLoading(true);
     try {
-      setPage(await fetchOrders({ ...getFilters(), page: nextPage, per_page: nextPageSize }));
+      setPage(await fetchOrders({ ...filters, page: nextPage, per_page: nextPageSize }));
     } catch (error) {
       message.error(getApiErrorMessage(error, '加载订单列表失败'));
     } finally {
@@ -41,8 +52,10 @@ export function OrdersPage(): JSX.Element {
   };
 
   useEffect(() => {
-    void load();
-  }, []);
+    const query = getListQueryFromSearchParams(searchParams);
+    form.setFieldsValue(query);
+    void load(Number(query.page ?? 1), Number(query.per_page ?? page.per_page), query);
+  }, [searchParams]);
 
   const openOrderDetail = async (record: AdminOrder): Promise<void> => {
     setSelected(record);
@@ -200,8 +213,12 @@ export function OrdersPage(): JSX.Element {
             onChange: (nextPage, nextPageSize) => void load(nextPage, nextPageSize)
           }}
           columns={[
-            { title: '订单号', dataIndex: 'order_no', render: (value) => value ?? '-' },
-            { title: '用户', dataIndex: 'user_id' },
+            {
+              title: '订单号',
+              dataIndex: 'order_no',
+              render: (value, record) => renderOrderFilterLink(value ?? record.id)
+            },
+            { title: '用户', dataIndex: 'user_id', render: (value) => renderUserFilterLink(value) },
             { title: '套餐', dataIndex: 'package_name', render: (value) => value ?? '-' },
             { title: '金额', dataIndex: 'amount_cents', render: (value: number) => formatCents(value) },
             { title: '钻石', dataIndex: 'diamonds' },
@@ -263,14 +280,27 @@ export function OrdersPage(): JSX.Element {
           {selected ? (
             <Space direction="vertical" size="large" style={{ width: '100%' }}>
               <Descriptions title="基础信息" column={1} bordered size="small">
-                <Descriptions.Item label="订单号">{selected.order_no ?? selected.id}</Descriptions.Item>
-                <Descriptions.Item label="用户 ID">{selected.user_id}</Descriptions.Item>
+                <Descriptions.Item label="订单号">{renderOrderFilterLink(selected.order_no ?? selected.id)}</Descriptions.Item>
+                <Descriptions.Item label="用户 ID">{renderUserFilterLink(selected.user_id)}</Descriptions.Item>
                 <Descriptions.Item label="OpenID">{selected.openid ?? '-'}</Descriptions.Item>
                 <Descriptions.Item label="套餐">{selected.package_name ?? selected.package_id ?? '-'}</Descriptions.Item>
                 <Descriptions.Item label="金额">{formatCents(selected.amount_cents)}</Descriptions.Item>
                 <Descriptions.Item label="钻石">{selected.diamonds}</Descriptions.Item>
                 <Descriptions.Item label="状态">{statusTag(selected.status)}</Descriptions.Item>
               </Descriptions>
+              {selected.user ? (
+                <Descriptions title="关联用户" column={1} bordered size="small">
+                  <Descriptions.Item label="用户 ID">{renderUserFilterLink(selected.user.id)}</Descriptions.Item>
+                  <Descriptions.Item label="昵称">{selected.user.nickname ?? '微信用户'}</Descriptions.Item>
+                  <Descriptions.Item label="OpenID">{selected.user.openid ?? selected.openid ?? '-'}</Descriptions.Item>
+                  <Descriptions.Item label="邀请码">{selected.user.invite_code ?? '-'}</Descriptions.Item>
+                  <Descriptions.Item label="钻石余额">{selected.user.diamond_balance ?? '-'}</Descriptions.Item>
+                  <Descriptions.Item label="用户状态">
+                    {selected.user.status ? statusTag(selected.user.status) : '-'}
+                  </Descriptions.Item>
+                  <Descriptions.Item label="注册时间">{formatDate(selected.user.created_at)}</Descriptions.Item>
+                </Descriptions>
+              ) : null}
               <Descriptions title="支付与退款" column={1} bordered size="small">
                 <Descriptions.Item label="支付渠道">{selected.payment_channel ?? '-'}</Descriptions.Item>
                 <Descriptions.Item label="预支付 ID">{selected.prepay_id ?? '-'}</Descriptions.Item>
@@ -290,6 +320,30 @@ export function OrdersPage(): JSX.Element {
                 <Descriptions.Item label="退款完成时间">{formatDate(selected.refunded_at)}</Descriptions.Item>
                 <Descriptions.Item label="创建时间">{formatDate(selected.created_at)}</Descriptions.Item>
               </Descriptions>
+              {selected.related_diamond_ledgers?.length ? (
+                <Table
+                  size="small"
+                  rowKey="id"
+                  title={() => '关联钻石流水'}
+                  dataSource={selected.related_diamond_ledgers}
+                  pagination={false}
+                  columns={[
+                    { title: '流水 ID', dataIndex: 'id', width: 90 },
+                    { title: '收支类型', dataIndex: 'type', render: (value) => typeTag(value) },
+                    { title: '变动钻石', dataIndex: 'amount' },
+                    { title: '变动前', dataIndex: 'balance_before', render: (value) => value ?? '-' },
+                    { title: '变动后', dataIndex: 'balance_after', render: (value) => value ?? '-' },
+                    { title: '来源', dataIndex: 'source_type', render: (value) => (value ? typeTag(value) : '-') },
+                    {
+                      title: '来源 ID',
+                      dataIndex: 'source_id',
+                      render: (value, record) => renderSourceFilterLink(record.source_type, value)
+                    },
+                    { title: '备注', dataIndex: 'remark', render: (value) => value ?? '-' },
+                    { title: '时间', dataIndex: 'created_at', render: formatDate }
+                  ]}
+                />
+              ) : null}
               {renderJsonBlock('预支付 Payload', selected.prepay_payload)}
               {renderJsonBlock('查单 Payload', selected.query_payload)}
               {renderJsonBlock('关单 Payload', selected.close_payload)}

@@ -53,6 +53,16 @@ Suggested states:
 
 Provider failures, timeouts, invalid responses, and service exceptions must end in a refund path when a deduction was recorded.
 
+User-side lifecycle APIs:
+
+- `GET /api/recharge/orders/{paymentOrder}`: user-owned only. Returns a single recharge order with package and non-sensitive payment/refund status fields.
+- `POST /api/recharge/orders/{paymentOrder}/sync`: user-owned only. For `pending` orders, asks the backend WeChat Pay service to query the merchant API and apply the latest transaction state; terminal orders are returned as-is. The miniapp never receives merchant keys, signing material, or raw operational payloads.
+- `POST /api/generations/{generationTask}/cancel`: user-owned only. Cancels `pending` or `queued` tasks, marks them `cancelled`, records the cancel reason in `failure_reason`, and refunds the deducted diamonds once.
+- `POST /api/generations/{generationTask}/actions`: user-owned only and limited to completed tasks (`succeeded` or legacy `done`). Records result-page actions with `action` in `save`, `share`, `copy`, `copy_task`, `copy_prompt`, `preview`, or `regenerate`, plus optional `generated_image_id`/`generatedImageId`, `result_index`/`resultIndex`, `channel`, `scene`, `client_event_id`/`clientEventId`, and sanitized `metadata`. Metadata is whitelisted to safe analytics fields such as status, source, image count, result index, prompt length, and image type id. The response returns only whitelisted action fields and never echoes arbitrary payloads, provider responses, COS keys, AI keys, payment keys, or other secrets.
+- `DELETE /api/generations/{generationTask}`: user-owned only. Soft-deletes terminal tasks from the user's history. If the task is still `pending` or `queued`, the backend cancels and refunds it before soft deletion. `processing` tasks cannot be deleted until they finish because the provider call may already be in flight.
+
+The queue worker must re-check task status before changing a task to `processing`, so a task cancelled while still queued is not later sent to the provider.
+
 ## Category Depth
 
 Categories support at most two levels. Enforce this in:

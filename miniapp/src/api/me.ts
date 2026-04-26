@@ -5,6 +5,7 @@ import {
   normalizeBalanceOverview,
   normalizeDiamondLedgerItem,
   normalizeListResponse,
+  normalizeObjectResponse,
   normalizeOrderRecord,
   normalizeRechargeRecord,
   normalizeRewardRecord
@@ -26,6 +27,23 @@ export async function fetchDiamondLedgers(): Promise<{ items: DiamondLedgerItem[
 export async function fetchOrders(): Promise<{ items: OrderRecord[] }> {
   const result = await request<{ items?: OrderRecord[]; data?: OrderRecord[] } | OrderRecord[]>({ url: '/api/me/orders' });
   return normalizeListResponse(result, normalizeOrderRecord);
+}
+
+export async function fetchOrder(orderId: string | number): Promise<{ order: OrderRecord }> {
+  const result = await request<OrderRecord | { order?: OrderRecord }>({
+    url: `/api/recharge/orders/${encodeURIComponent(String(orderId))}`
+  });
+
+  return { order: normalizeOrderRecord(normalizeObjectResponse<OrderRecord>(result, ['order'])) };
+}
+
+export async function syncRechargeOrder(orderId: string | number): Promise<{ order: OrderRecord }> {
+  const result = await request<OrderRecord | { order?: OrderRecord }>({
+    url: `/api/recharge/orders/${encodeURIComponent(String(orderId))}/sync`,
+    method: 'POST'
+  });
+
+  return { order: normalizeOrderRecord(normalizeObjectResponse<OrderRecord>(result, ['order'])) };
 }
 
 export async function fetchRechargeRecords(): Promise<{ items: RechargeRecord[] }> {

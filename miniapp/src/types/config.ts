@@ -25,6 +25,10 @@ export interface MiniappCreateRuntimeConfig {
   template_id_placeholder: string;
   count_label: string;
   price_prefix: string;
+  rules_title: string;
+  daily_limit_text: string;
+  selected_template_empty_text: string;
+  template_load_error_text: string;
   submit_text: string;
   missing_template_toast: string;
   missing_upload_toast: string;
@@ -59,6 +63,12 @@ export interface MiniappRechargeRuntimeConfig {
   balance_subtitle: string;
   balance_loading_text: string;
   balance_unavailable_text: string;
+  packages_loading_text: string;
+  packages_empty_text: string;
+  packages_error_text: string;
+  reload_packages_text: string;
+  package_rules_title: string;
+  package_bonus_prefix: string;
   payment_title: string;
   payment_security_text: string;
   records_button_text: string;
@@ -70,7 +80,20 @@ export interface MiniappRewardRuntimeConfig {
   ad_title: string;
   ad_subtitle: string;
   video_title: string;
+  progress_title: string;
+  claimed_label: string;
+  remaining_label: string;
+  per_reward_label: string;
+  latest_record_title: string;
+  profile_loading_text: string;
+  profile_error_text: string;
+  no_ad_unit_text: string;
+  daily_limit_reached_text: string;
+  disabled_text: string;
+  no_record_text: string;
   rules_title: string;
+  rules_loading_text: string;
+  rules_reload_text: string;
   backend_config_badge: string;
   watch_button_text: string;
   claim_success_text: string;
@@ -81,6 +104,15 @@ export interface MiniappInviteRuntimeConfig {
   subtitle: string;
   code_label: string;
   copy_button_text: string;
+  share_button_text: string;
+  copy_link_text: string;
+  bind_hint_text: string;
+  info_loading_text: string;
+  info_error_text: string;
+  reload_info_text: string;
+  no_code_text: string;
+  copy_success_text: string;
+  copy_link_success_text: string;
   rules_title: string;
   records_title: string;
 }
@@ -115,6 +147,17 @@ export interface MiniappRecordsRuntimeConfig {
 export interface MiniappProfileRuntimeConfig {
   balance_title: string;
   recharge_button_text: string;
+  recent_status_title: string;
+  status_loading_text: string;
+  status_ready_text: string;
+  rules_title: string;
+  config_error_text: string;
+  generation_empty_text: string;
+  generation_empty_hint: string;
+  ad_reward_empty_text: string;
+  ad_reward_empty_hint: string;
+  invite_empty_text: string;
+  invite_empty_hint: string;
   service_title: string;
   invite_banner_title: string;
   invite_banner_cta: string;

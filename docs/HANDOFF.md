@@ -500,3 +500,294 @@ Known remaining gaps:
 - WeChat DevTools, H5 browser interaction, real image picker behavior, and tab navigation were not run on this laptop.
 - Docker/backend/COS/AI/WeChat interfaces were not called, so real upload, queue execution, generated image URLs, and persisted server history still need server and DevTools validation.
 - Git still reports LF-to-CRLF conversion warnings on touched miniapp files.
+
+## 2026-04-25 Backend update: admin system health self-check
+
+This backend-only pass did not start Docker, did not run real third-party data, and did not submit git changes.
+
+- Added protected `GET /admin/system/health` for server validation prep.
+- The endpoint reports non-sensitive status for app runtime, database connectivity, queue connection, pending generation-task count, storage/log path writability, and AI/COS/WeChat miniapp/WeChat Pay/WeChat ad configuration readiness.
+- Third-party config output is intentionally boolean/status-oriented. It exposes flags such as `has_api_key`, `has_secret_key`, and `has_api_v3_key`, but not plaintext secrets, encrypted secret columns, PEM content, or payment signing material.
+- Added a minimal `config/queue.php` so the generation job queue connection is explicit; current default remains `sync` unless `QUEUE_CONNECTION` is configured, and the health endpoint marks that as `needs_async_worker`.
+- Added Feature coverage for route registration and secret non-leak behavior.
+
+Current non-Docker verification:
+
+```powershell
+where.exe php
+```
+
+Known remaining gaps:
+
+- Local PHP is still unavailable, so PHPUnit, route loading through Artisan, and PHP syntax checks remain deferred to the server/runtime validation phase.
+- `GET /admin/system/health` still needs a live authenticated smoke request after server `.env`, database, Redis/queue, and storage permissions are configured.
+
+## 2026-04-25 Backend update: miniapp generation cancel/delete lifecycle
+
+This backend-only pass stayed inside `backend/` and `docs/`. It did not start Docker, did not run PHP/Laravel, did not call real AI/COS/WeChat data, and did not submit git changes.
+
+- Added user-side `POST /api/generations/{generationTask}/cancel`.
+- Added user-side `DELETE /api/generations/{generationTask}`.
+- Cancel is user-owned only and only accepts `pending` or `queued` tasks. It marks the task `cancelled`, stores the reason in `failure_reason`, sets terminal timestamps, and refunds the deducted diamonds once through the ledger service.
+- Delete is user-owned only. It soft-deletes terminal tasks from user history. If the task is still `pending` or `queued`, the backend cancels/refunds it first, then soft-deletes it. `processing` tasks are rejected until provider work finishes.
+- `ProcessGenerationTask` now re-checks task status under a row lock before moving a task to `processing`, so already-cancelled queued tasks are skipped instead of being sent to the provider.
+
+Current non-Docker verification:
+
+```powershell
+git diff --check -- backend docs
+where.exe php
+```
+
+Known remaining gaps:
+
+- Local PHP is still unavailable, so PHP syntax checks, route loading, migrations, and PHPUnit remain deferred.
+- The new cancel/delete routes still need authenticated API smoke tests against a running Laravel server with queued and terminal generation-task records.
+
+## 2026-04-25 Integrated update: server validation console and static preflight
+
+This pass used two native subagents plus main-process integration. It did not start Docker, did not run PHP/Laravel, and did not call real WeChat/COS/AI/ad/payment services.
+
+- Admin now has a protected `服务器验证` route at `/validation/server`.
+- The admin dashboard links to the validation page from the top information banner.
+- The validation page shows command order, smoke endpoints, release gates, browser acceptance notes, and handoff update reminders.
+- The validation page now calls `GET /admin/system/health` and displays database, queue, storage, app, and third-party configuration readiness using non-sensitive status fields only.
+- Added admin API/type wrappers for the health endpoint.
+- Added `scripts/preflight-static.ps1` as a repo-level no-Docker preflight for `git diff --check`, conflict-marker scan, PHP/Composer/Node/NPM availability, and optional admin/miniapp typecheck.
+- Project README now documents the preflight command.
+
+Current non-Docker verification:
+
+```powershell
+npm run typecheck
+.\scripts\preflight-static.ps1
+```
+
+Additional file-level diagnostics:
+
+- `admin/src/pages/validation/ServerValidationPage.tsx`, `admin/src/api/health.ts`, and `admin/src/types/health.ts` reported `diagnosticCount=0` through OMX code-intel.
+- Subagent B reported admin `npm run typecheck` and `npm run build` passed before main-process health integration; Vite still warned about a large chunk.
+
+Known remaining gaps:
+
+- Local PHP and Composer are still unavailable, so `GET /admin/system/health` has not been exercised through a live Laravel runtime on this laptop.
+- Admin `/validation/server` still needs browser login/click validation against a running backend.
+- Docker, WeChat DevTools, real WeChat Pay, COS, AI, ad reward, queue worker, and callback validation remain deferred to the server phase.
+
+## 2026-04-25 Integrated update: generation task lifecycle and history filters
+
+This pass used two native subagents plus main-process integration. It focused on feature code and intentionally skipped Docker, PHP/Laravel runtime checks, WeChat DevTools, and real third-party data.
+
+- Backend added user-owned task cancellation: `POST /api/generations/{generationTask}/cancel`.
+- Backend added user-owned task deletion: `DELETE /api/generations/{generationTask}`.
+- Cancelling is limited to `pending` and `queued` tasks, marks the task `cancelled`, stores the reason in `failure_reason`, and refunds deducted diamonds once.
+- Deleting terminal tasks soft-deletes them from user history; deleting `pending` or `queued` tasks cancels/refunds first; `processing` tasks are rejected until they finish.
+- Queue execution now re-checks task status under a lock before switching to `processing`, so already-cancelled queued tasks are not sent to the provider.
+- Miniapp generation status page now supports cancelling queued tasks, deleting terminal records, retrying cancelled tasks, and returning to history after deletion.
+- Miniapp generation history now supports keyword search, date filters, status filters, result counts, reset filters, retry for failed/cancelled tasks, and delete/cancel-delete actions.
+- Miniapp local demo fallback now supports cancel and delete for `demo-task-*` records.
+- Admin dashboard now includes system-health readiness in the operations overview and links to the validation page.
+- Admin validation page smoke checklist now includes system health, CSV export samples, and WeChat Pay payment/refund callback entry points.
+
+Current verification status:
+
+```text
+Skipped per user direction: Docker, PHP/Laravel route loading, PHPUnit, WeChat DevTools, real COS/AI/WeChat Pay/ad callbacks, and full builds.
+```
+
+Known remaining gaps:
+
+- Backend cancel/delete endpoints need server smoke tests with `pending`, `queued`, `processing`, `succeeded`, `failed`, and `cancelled` tasks.
+- Diamond refund idempotency for cancel/delete needs live ledger verification on the server.
+- Miniapp status/history cancel-delete interactions need WeChat DevTools visual and tap-flow validation.
+- Admin dashboard health row and validation page need browser verification against a running backend.
+
+## 2026-04-25 Integrated update: generation result actions
+
+This pass used two native subagents plus main-process integration. It intentionally skipped Docker, PHP/Laravel runtime checks, full frontend builds, WeChat DevTools, and real third-party data per the current feature-first direction.
+
+- Backend added `POST /api/generations/{generationTask}/actions` for authenticated miniapp users to record result-page actions on their own completed generation tasks.
+- Result actions are persisted in `generation_result_actions` with task/user/image references, action, result index, channel, scene, client event id, sanitized metadata, IP, user agent, and timestamps.
+- Accepted action values now align with the miniapp result page: `save`, `share`, `copy`, `copy_task`, `copy_prompt`, `preview`, and `regenerate`.
+- Backend stores only whitelisted metadata fields: status, source, image count, preview index, prompt length, and image type id. Arbitrary client payloads are dropped before persistence and response formatting.
+- Admin generation-task details now load `resultActions` and display a dedicated user action table with action, image index, channel, scene, time, and metadata.
+- Miniapp generation result page now records preview, save, share, copy task info, copy prompt, and regenerate intents without blocking the user flow if analytics recording fails.
+- Miniapp result page also shows result count, image index badges, save-in-progress state, saved count feedback, and quick action buttons.
+
+Current verification status:
+
+```text
+Skipped per user direction: Docker, PHP/Laravel route loading, migrations, PHPUnit, full admin/miniapp builds, WeChat DevTools, real COS/AI/WeChat Pay/ad callbacks, and real data.
+```
+
+Known remaining gaps:
+
+- The new migration and route still need server-side `php artisan migrate`, `php artisan route:list`, and authenticated smoke requests.
+- Action recording should be tested with owner/non-owner users, completed/incomplete tasks, valid/invalid generated image IDs, and oversized/unsafe metadata.
+- Admin user-action table still needs browser validation against a live backend response.
+- Miniapp copy/share/save/preview flows still need WeChat DevTools validation, especially album permission and share callback behavior.
+
+## 2026-04-25 Integrated update: user recharge order sync
+
+This pass continued feature-first development and did not start Docker, run PHP/Laravel runtime checks, run full frontend builds, use WeChat DevTools, or call real WeChat Pay data.
+
+- Backend added user-owned `GET /api/recharge/orders/{paymentOrder}` for a single recharge order detail.
+- Backend added user-owned `POST /api/recharge/orders/{paymentOrder}/sync`; pending orders call the backend WeChat Pay query service and terminal orders return their current state.
+- Miniapp order records now expose status filters for all, pending, paid, and refund-related orders.
+- Miniapp pending orders now show a `同步状态` action that calls the backend sync endpoint, updates the local card, and displays the latest status notice.
+- Miniapp order cards can expand inline to show prepay id, WeChat transaction id, refund status, refund reason, payment time, close time, refund times, and update time.
+- Miniapp users can copy the order number from each card and jump from paid orders to recharge records.
+
+Current verification status:
+
+```text
+Skipped per user direction: Docker, PHP/Laravel route loading, migrations, PHPUnit, full admin/miniapp builds, WeChat DevTools, real WeChat Pay/COS/AI/ad callbacks, and real data.
+```
+
+Known remaining gaps:
+
+- The new recharge order detail/sync routes still need server-side route loading, auth smoke tests, and owner/non-owner checks.
+- Real WeChat Pay query behavior still needs a merchant/sandbox environment with pending, paid, closed, and abnormal orders.
+- Miniapp order filtering, inline expansion, copy order number, and sync button need WeChat DevTools validation.
+
+## 2026-04-25 Integrated update: payment record navigation and reward/ledger visibility
+
+This pass continued after a disconnected node and prioritized feature implementation. It used native subagents for non-overlapping admin and miniapp work. It did not start Docker, run PHP/Laravel runtime checks, run full frontend builds, use WeChat DevTools, or call real WeChat Pay/COS/AI/ad data.
+
+- Miniapp recharge creation now carries the created order id into post-payment navigation, so success, pending, and failed payment paths can open `/pages/orders/index` with `fromPayment` and `orderId`.
+- Miniapp order page now reads `orderId`, loads that specific order if it is not already in the list, expands it inline, and switches the status tab based on payment entry state.
+- Miniapp recharge records now expose payment status tabs, pending-order sync, order-number copy, status-aware record details, and a direct jump to the expanded order page.
+- Miniapp recharge-record normalization now keeps order number, status, paid/closed/refunded timestamps, and update time from the backend payment order contract.
+- Miniapp ad reward page now shows today progress, remaining reward count, single reward amount, latest reward record, and a manual refresh action.
+- Miniapp diamond ledger page now supports source filters, filtered empty states, and copyable source details for support troubleshooting.
+- Admin user detail now shows reward source id/claimed time and diamond-ledger balance-before/source-id/remark fields in the existing operational drawer.
+- Admin order detail now includes an associated user summary plus recharge/refund diamond ledgers linked by the order id, so support can inspect payment, refund, and wallet effects in one drawer.
+
+Current verification status:
+
+```text
+Skipped per user direction: Docker, PHP/Laravel route loading, migrations, PHPUnit, full admin/miniapp builds, WeChat DevTools, real COS/AI/WeChat Pay/ad callbacks, and real data.
+```
+
+Known remaining gaps:
+
+- Payment navigation needs WeChat DevTools validation for success, pending, cancelled, and failed payment callbacks.
+- Recharge record pending-sync behavior needs live WeChat Pay query validation with backend-managed merchant credentials.
+- Ad reward and diamond-ledger page interactions need DevTools tap-flow validation with real API pagination/order.
+- Admin user and order detail visibility need browser verification against a live backend response.
+
+## 2026-04-25 Integrated update: admin audit log detail closure
+
+This pass continued feature-first development with native subagents. It did not start Docker, run PHP/Laravel runtime checks, run full frontend builds, or call real third-party data.
+
+- Backend added protected `GET /admin/admin-operation-logs/{adminOperationLog}` for a single admin operation log detail.
+- Admin operation log list responses are now normalized through the same contract as detail responses, exposing request method, path, user agent, input payload, payload summary, and admin identity summary derived from the existing audit payload.
+- Admin operation log page now fetches latest detail before opening the drawer and shows audit summary, request context, input fields, input payload, and full payload separately.
+- Route skeleton coverage was updated so the new admin operation-log detail endpoint is part of the expected protected route table.
+
+Current verification status:
+
+```text
+Skipped per user direction: Docker, PHP/Laravel route loading, PHPUnit, full admin/miniapp builds, WeChat DevTools, real COS/AI/WeChat Pay/ad callbacks, and real data.
+```
+
+Known remaining gaps:
+
+- Local PHP is unavailable, so the new route still needs `php artisan route:list`, route-model binding smoke, and authenticated API validation on a server runtime.
+- Admin operation-log detail drawer needs browser validation with logs that include empty input, config changes, order actions, and generation-task actions.
+
+## 2026-04-25 Backend update: reward rule execution profile
+
+This pass stayed in the backend lane only. It did not touch admin frontend or miniapp frontend, and it skipped Docker, PHPUnit, full runtime route loading, real data, and third-party callbacks per user direction.
+
+- Admin reward rule responses now share one formatter with snake_case and camelCase aliases for enabled state, reward diamonds, trigger conditions, claim limits, and timestamps.
+- Miniapp now has protected read-only reward rule APIs: `GET /api/reward-rules`, `GET /api/reward-rules/profile`, and `GET /api/reward-rules/{type}` for `registration`, `invite`, `first_generation`, `first_recharge`, and `ad`.
+- Miniapp reward rule output is public-safe: it excludes admin-only metadata and redacts sensitive-looking keys if they appear inside flexible rule condition/limit payloads.
+- Ad reward profile now includes backend-derived rule text instead of an empty rules array.
+- Invite info now builds rule text from the configured invite reward rule and daily limit.
+
+Current verification status:
+
+```text
+Non-Docker static checks only. Skipped per user direction: Docker, PHPUnit, Laravel route loading, migrations, real data smoke tests, WeChat DevTools, and real COS/AI/WeChat Pay/ad callbacks.
+```
+
+Known remaining gaps:
+
+- Server runtime still needs `php artisan route:list`, authenticated smoke requests for `/api/reward-rules`, and rule execution checks with configured rewards.
+- Real registration, invite, first recharge, first generation, and ad reward settlement should be validated against the production-like database after migrations/seeders.
+
+## 2026-04-25 Integrated update: configurable rewards and operations controls
+
+This pass used three native subagents plus main-process integration. It continued the current feature-first direction and intentionally skipped Docker, PHP/Laravel runtime checks, admin/miniapp builds, WeChat DevTools, real backend data, and real third-party callbacks.
+
+- Backend reward rules now have a public-safe miniapp read surface for `registration`, `invite`, `first_generation`, `first_recharge`, and `ad`.
+- Backend reward-rule formatting now uses Chinese public labels and Chinese rule text for invite/ad/profile display, while keeping the protocol field names and sensitive-key redaction.
+- Admin reward-rule configuration page now explains trigger-condition JSON, claim-limit JSON, business scenarios, and the backend idempotency/security boundary.
+- Admin dashboard now surfaces reward-rule readiness and links operators to the reward-rule config page when required rules are missing or disabled.
+- Miniapp create, profile, invite, ad reward, and recharge/balance pages now consume backend/admin-configurable copy, reward amounts, limits, error states, and empty states instead of hardcoded UI text.
+- Admin users now support protected status updates through `PUT /admin/users/{user}/status`, with operation logging and a list-page enable/disable action.
+- Admin generation tasks now support protected cancellation through `POST /admin/generation-tasks/{generationTask}/cancel`; pending/queued tasks reuse the existing cancel/refund path and write an operation log.
+
+Current verification status:
+
+```text
+Skipped per user direction: Docker, PHP/Laravel route loading, PHPUnit, admin/miniapp builds, WeChat DevTools, real COS/AI/WeChat Pay/ad callbacks, and real data.
+```
+
+Known remaining gaps:
+
+- Server runtime still needs `php artisan route:list` and authenticated smoke requests for reward-rule APIs, user status updates, and generation-task admin cancellation.
+- Reward rule execution still needs live checks for registration, invite, first generation, first recharge, and ad reward idempotency and daily limits.
+- Miniapp configured-copy display still needs WeChat DevTools visual/tap validation against real backend responses.
+- Admin reward-rule readiness, user status modal, and task cancel action still need browser verification against a running backend.
+
+## 2026-04-25 Backend update: admin batch operations
+
+This backend-only pass stayed inside the backend lane and intentionally did not start Docker, run full tests, or use real backend data.
+
+- Added protected `POST /admin/users/status/batch` for low-risk batch user status updates.
+- Request payload: `ids: number[]`, `status: "active" | "disabled"`, optional `reason: string`.
+- Response payload: `succeeded`, `failed`, and `summary`. Missing users are reported in `failed`; existing users report previous/next status and whether the status changed.
+- The user batch-status operation writes one summary admin operation log with ids, target status, reason, and counts only. It does not include OpenID, UnionID, token, wallet, or other sensitive user fields.
+- Added protected `POST /admin/generation-tasks/cancel/batch` for batch cancellation of `pending` or `queued` generation tasks.
+- Request payload: `ids: number[]`, optional `reason: string`.
+- Response payload: `succeeded`, `failed`, and `summary`. Missing tasks and tasks outside `pending`/`queued` are skipped into `failed`.
+- Batch task cancellation reuses `GenerationService::cancel`, so it follows the same status transition and diamond refund idempotency path as the existing single-task cancel endpoint.
+- Dangerous order-level batch refunds were intentionally not added.
+
+Current verification status:
+
+```text
+Skipped per user direction: Docker, PHP/Laravel route loading, PHPUnit, real backend data, and real third-party callbacks.
+```
+
+Known remaining gaps:
+
+- Server runtime still needs `php artisan route:list` and authenticated smoke requests for both batch endpoints.
+- Batch task cancellation should be smoke-tested with mixed `pending`, `queued`, `processing`, `succeeded`, `failed`, `cancelled`, and missing task ids.
+- Batch status update should be smoke-tested with active/disabled users, duplicate ids rejected by validation, and missing ids reported as failures.
+
+## 2026-04-25 Integrated update: admin operations closed loop
+
+This pass continued the feature-first direction and intentionally skipped Docker, PHP/Laravel runtime loading, PHPUnit, admin build/typecheck, browser checks, and real backend data. The goal was to close the management-side operator loop before server validation.
+
+- Admin support now has `/support/troubleshooting` as a customer-service entry point for user ID, order number, generation task ID, source object, AI request ID, and operation target investigation.
+- Operations pages now consume URL query filters on load, so support shortcuts can open filtered views instead of only navigating to empty list pages.
+- Users list supports row selection plus batch enable/disable. The UI calls `POST /admin/users/status/batch` first and falls back to the existing single-user status endpoint if the batch endpoint is unavailable.
+- Generation tasks list supports row selection plus batch cancellation for `pending` and `queued` tasks. The UI calls `POST /admin/generation-tasks/cancel/batch` first and falls back to existing single-task cancellation if needed.
+- Orders, users, generation tasks, reward records, diamond ledgers, AI logs, and admin operation logs now expose more cross-page filter links for user IDs, order IDs/order numbers, task IDs, source IDs, request IDs, and operation targets.
+- Reward-record and diamond-ledger filters now include `source_id`, and backend list/export endpoints honor it for precise source-object troubleshooting.
+- User keyword filtering now also matches numeric user IDs, so links such as `/operations/users?keyword=10006` can locate a concrete user.
+
+Current verification status:
+
+```text
+Static-only integration pass. Skipped per user direction: Docker, PHP/Laravel route loading, PHPUnit, admin build/typecheck, browser checks, real backend data, and third-party callbacks.
+```
+
+Known remaining gaps:
+
+- Server runtime still needs authenticated smoke checks for support shortcut URLs, batch user status, batch task cancellation, source-id filters, and list/detail drawer jumps.
+- Admin browser validation must confirm URL query filters populate forms and auto-load filtered results across all target operations pages.
+- Batch UI fallback paths should be verified after the primary batch endpoints are either available or intentionally blocked.

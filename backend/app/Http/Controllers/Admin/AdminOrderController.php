@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\DiamondLedger;
 use App\Models\PaymentOrder;
 use App\Models\RechargePackage;
 use App\Services\AdminOperationLogService;
@@ -77,7 +78,7 @@ class AdminOrderController extends Controller
 
     public function show(PaymentOrder $paymentOrder): array
     {
-        return $this->success(['order' => $this->formatOrder($paymentOrder->load('rechargePackage'))]);
+        return $this->success(['order' => $this->formatOrderDetail($paymentOrder->load(['rechargePackage', 'user']))]);
     }
 
     public function refund(
@@ -108,7 +109,7 @@ class AdminOrderController extends Controller
             'refund_status' => $order->refund_status,
         ]);
 
-        return $this->success(['order' => $this->formatOrder($order->load('rechargePackage'))]);
+        return $this->success(['order' => $this->formatOrderDetail($order->load(['rechargePackage', 'user']))]);
     }
 
     public function sync(
@@ -130,7 +131,7 @@ class AdminOrderController extends Controller
             'status' => $order->status,
         ]);
 
-        return $this->success(['order' => $this->formatOrder($order->load('rechargePackage'))]);
+        return $this->success(['order' => $this->formatOrderDetail($order->load(['rechargePackage', 'user']))]);
     }
 
     public function close(
@@ -159,7 +160,7 @@ class AdminOrderController extends Controller
             'status' => $order->status,
         ]);
 
-        return $this->success(['order' => $this->formatOrder($order->load('rechargePackage'))]);
+        return $this->success(['order' => $this->formatOrderDetail($order->load(['rechargePackage', 'user']))]);
     }
 
     public function queryRefund(
@@ -183,7 +184,7 @@ class AdminOrderController extends Controller
             'refund_status' => $order->refund_status,
         ]);
 
-        return $this->success(['order' => $this->formatOrder($order->load('rechargePackage'))]);
+        return $this->success(['order' => $this->formatOrderDetail($order->load(['rechargePackage', 'user']))]);
     }
 
     public function packages(Request $request): array
@@ -303,6 +304,40 @@ class AdminOrderController extends Controller
     private function formatOrder(PaymentOrder $order): array
     {
         return ApiContract::paymentOrder($order, includeOperationalPayloads: true);
+    }
+
+    private function formatOrderDetail(PaymentOrder $order): array
+    {
+        $data = $this->formatOrder($order);
+        $user = $order->relationLoaded('user') ? $order->user : null;
+        $userData = $user ? [
+            'id' => $user->id,
+            'nickname' => $user->nickname,
+            'openid' => $user->getAttribute('openid'),
+            'invite_code' => $user->invite_code,
+            'status' => $user->status,
+            'diamond_balance' => (int) $user->diamond_balance,
+            'created_at' => $user->created_at?->toIso8601String(),
+            'inviteCode' => $user->invite_code,
+            'diamondBalance' => (int) $user->diamond_balance,
+            'createdAt' => $user->created_at?->toIso8601String(),
+        ] : null;
+        $relatedLedgers = DiamondLedger::query()
+            ->where('user_id', $order->user_id)
+            ->where('source_id', $order->id)
+            ->whereIn('source_type', ['recharge_order', 'recharge_refund'])
+            ->latest()
+            ->limit(10)
+            ->get()
+            ->map(static fn (DiamondLedger $ledger): array => ApiContract::diamondLedger($ledger))
+            ->values()
+            ->all();
+
+        return array_merge($data, [
+            'user' => $userData,
+            'related_diamond_ledgers' => $relatedLedgers,
+            'relatedDiamondLedgers' => $relatedLedgers,
+        ]);
     }
 
     private function formatPackage(RechargePackage $package): array

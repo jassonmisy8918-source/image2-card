@@ -1,12 +1,21 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type Key } from 'react';
 
 import { Button, Descriptions, Drawer, Form, Image, Input, Modal, Select, Space, Table, message } from 'antd';
+import { useSearchParams } from 'react-router-dom';
 
 import { getApiErrorMessage } from '@/api/http';
-import { exportGenerationTasks, fetchGenerationTask, fetchGenerationTasks, refundGenerationTask, retryGenerationTask } from '@/api/operations';
+import {
+  batchCancelGenerationTasks,
+  cancelGenerationTask,
+  exportGenerationTasks,
+  fetchGenerationTask,
+  fetchGenerationTasks,
+  refundGenerationTask,
+  retryGenerationTask
+} from '@/api/operations';
 import { PageCard } from '@/components/PageCard';
 import type { PaginatedData } from '@/types/api';
-import type { AdminGenerationTask, AdminListQuery } from '@/types/operations';
+import type { AdminGenerationResultAction, AdminGenerationTask, AdminListQuery } from '@/types/operations';
 
 import {
   buildExportFileName,
@@ -14,24 +23,35 @@ import {
   createEmptyPage,
   downloadBlob,
   formatDate,
+  getListQueryFromSearchParams,
+  renderFilterLink,
   renderJsonPreview,
+  renderTaskFilterLink,
+  renderUserFilterLink,
   statusTag
 } from './tableHelpers';
 
 export function GenerationTasksPage(): JSX.Element {
+  const [searchParams] = useSearchParams();
   const [form] = Form.useForm<AdminListQuery>();
   const [page, setPage] = useState<PaginatedData<AdminGenerationTask>>(createEmptyPage());
   const [loading, setLoading] = useState(false);
   const [exporting, setExporting] = useState(false);
+  const [batchCancelling, setBatchCancelling] = useState(false);
   const [detailLoading, setDetailLoading] = useState(false);
   const [selected, setSelected] = useState<AdminGenerationTask | null>(null);
+  const [selectedRowKeys, setSelectedRowKeys] = useState<Key[]>([]);
 
   const getFilters = (): AdminListQuery => form.getFieldsValue();
 
-  const load = async (nextPage = 1, nextPageSize = page.per_page): Promise<void> => {
+  const load = async (
+    nextPage = 1,
+    nextPageSize = page.per_page,
+    filters: AdminListQuery = getFilters()
+  ): Promise<void> => {
     setLoading(true);
     try {
-      setPage(await fetchGenerationTasks({ ...getFilters(), page: nextPage, per_page: nextPageSize }));
+      setPage(await fetchGenerationTasks({ ...filters, page: nextPage, per_page: nextPageSize }));
     } catch (error) {
       message.error(getApiErrorMessage(error, '加载生成任务失败'));
     } finally {
@@ -40,8 +60,10 @@ export function GenerationTasksPage(): JSX.Element {
   };
 
   useEffect(() => {
-    void load();
-  }, []);
+    const query = getListQueryFromSearchParams(searchParams);
+    form.setFieldsValue(query);
+    void load(Number(query.page ?? 1), Number(query.per_page ?? page.per_page), query);
+  }, [searchParams]);
 
   const resetFilters = (): void => {
     form.resetFields();
@@ -83,6 +105,34 @@ export function GenerationTasksPage(): JSX.Element {
     }
   };
 
+  const renderResultActions = (actions?: AdminGenerationResultAction[] | null): JSX.Element | null => {
+    if (!actions?.length) {
+      return null;
+    }
+
+    return (
+      <Table
+        size="small"
+        rowKey="id"
+        dataSource={actions}
+        pagination={false}
+        title={() => '用户动作记录'}
+        columns={[
+          { title: '动作', dataIndex: 'action', width: 120 },
+          { title: '图片序号', dataIndex: 'result_index', width: 90, render: (value: unknown) => value ?? '-' },
+          { title: '渠道', dataIndex: 'channel', width: 100, render: (value: unknown) => value ?? '-' },
+          { title: '场景', dataIndex: 'scene', width: 100, render: (value: unknown) => value ?? '-' },
+          { title: '时间', dataIndex: 'created_at', width: 180, render: formatDate },
+          {
+            title: '元数据',
+            dataIndex: 'metadata',
+            render: (value: unknown) => renderJsonPreview(value, '-')
+          }
+        ]}
+      />
+    );
+  };
+
   const confirmRetry = (record: AdminGenerationTask): void => {
     Modal.confirm({
       title: `确认重试任务 #${record.id}？`,
@@ -96,6 +146,64 @@ export function GenerationTasksPage(): JSX.Element {
           await load(page.current_page);
         } catch (error) {
           message.error(getApiErrorMessage(error, '提交重试失败'));
+        }
+      }
+    });
+  };
+
+  const confirmCancel = (record: AdminGenerationTask): void => {
+    Modal.confirm({
+      title: `确认取消任务 #${record.id}？`,
+      content: '仅待处理或排队中的任务可以取消；后端会退回本次生成扣除的钻石并写入操作日志。',
+      okText: '确认取消',
+      cancelText: '返回',
+      onOk: async () => {
+        try {
+          await cancelGenerationTask(record.id, 'admin_generation_cancel');
+          message.success('任务已取消');
+          await load(page.current_page, page.per_page);
+        } catch (error) {
+          message.error(getApiErrorMessage(error, '取消任务失败'));
+        }
+      }
+    });
+  };
+
+  const confirmBatchCancel = (): void => {
+    const ids = selectedRowKeys.map(String);
+    const cancellableIds = page.data
+      .filter((record) => ids.includes(String(record.id)) && ['pending', 'queued'].includes(record.status))
+      .map((record) => record.id);
+
+    Modal.confirm({
+      title: `确认批量取消 ${cancellableIds.length} 个任务？`,
+      content: '仅 pending / queued 任务会提交取消；其它状态不会提交，避免误操作正在处理或已完成的任务。',
+      okText: '批量取消',
+      cancelText: '返回',
+      onOk: async () => {
+        setBatchCancelling(true);
+        try {
+          let fallbackUsed = false;
+
+          try {
+            await batchCancelGenerationTasks({
+              ids: cancellableIds,
+              reason: 'admin_generation_batch_cancel'
+            });
+          } catch {
+            fallbackUsed = true;
+            await Promise.all(
+              cancellableIds.map((id) => cancelGenerationTask(id, 'admin_generation_batch_cancel_fallback'))
+            );
+          }
+
+          message.success(fallbackUsed ? '批量接口不可用，已回退逐条取消。' : '批量取消已提交。');
+          setSelectedRowKeys([]);
+          await load(page.current_page, page.per_page);
+        } catch (error) {
+          message.error(getApiErrorMessage(error, '批量取消生成任务失败'));
+        } finally {
+          setBatchCancelling(false);
         }
       }
     });
@@ -118,6 +226,10 @@ export function GenerationTasksPage(): JSX.Element {
       }
     });
   };
+
+  const selectedCancellableCount = page.data.filter(
+    (record) => selectedRowKeys.map(String).includes(String(record.id)) && ['pending', 'queued'].includes(record.status)
+  ).length;
 
   return (
     <PageCard title="生成任务" description="查看 AI 生成状态，提供失败任务重试和钻石退款入口。">
@@ -163,9 +275,32 @@ export function GenerationTasksPage(): JSX.Element {
           </Space>
         </Form>
 
+        <Space>
+          <Button
+            danger
+            disabled={!selectedCancellableCount}
+            loading={batchCancelling}
+            onClick={confirmBatchCancel}
+          >
+            批量取消 pending/queued
+          </Button>
+          {selectedRowKeys.length ? (
+            <span>
+              已选择 {selectedRowKeys.length} 项，可取消 {selectedCancellableCount} 项
+            </span>
+          ) : null}
+        </Space>
+
         <Table
           loading={loading}
           rowKey="id"
+          rowSelection={{
+            selectedRowKeys,
+            onChange: setSelectedRowKeys,
+            getCheckboxProps: (record) => ({
+              disabled: !['pending', 'queued'].includes(record.status)
+            })
+          }}
           dataSource={page.data}
           pagination={{
             current: page.current_page,
@@ -175,9 +310,18 @@ export function GenerationTasksPage(): JSX.Element {
             onChange: (nextPage, nextPageSize) => void load(nextPage, nextPageSize)
           }}
           columns={[
-            { title: 'ID', dataIndex: 'id', width: 90 },
-            { title: '用户', dataIndex: 'user_id' },
-            { title: '模板', dataIndex: 'image_type_name', render: (value, record) => value ?? record.image_type_id ?? '-' },
+            { title: 'ID', dataIndex: 'id', width: 90, render: (value) => renderTaskFilterLink(value) },
+            { title: '用户', dataIndex: 'user_id', render: (value) => renderUserFilterLink(value) },
+            {
+              title: '模板',
+              dataIndex: 'image_type_name',
+              render: (value, record) =>
+                record.image_type_id
+                  ? renderFilterLink(value ?? record.image_type_id, '/operations/generation-tasks', {
+                      image_type_id: record.image_type_id
+                    })
+                  : '-'
+            },
             { title: '扣费', dataIndex: 'diamonds_cost', render: (value) => value ?? 0 },
             { title: '状态', dataIndex: 'status', render: (value) => statusTag(value) },
             { title: '钻石退款', dataIndex: 'refunded_at', render: (value) => (value ? statusTag('refunded') : '-') },
@@ -195,6 +339,13 @@ export function GenerationTasksPage(): JSX.Element {
                   </Button>
                   <Button size="small" disabled={record.status !== 'failed'} onClick={() => confirmRetry(record)}>
                     重试
+                  </Button>
+                  <Button
+                    size="small"
+                    disabled={!['pending', 'queued'].includes(record.status)}
+                    onClick={() => confirmCancel(record)}
+                  >
+                    取消
                   </Button>
                   <Button size="small" danger disabled={record.status !== 'failed'} onClick={() => confirmRefund(record)}>
                     退款
@@ -222,8 +373,8 @@ export function GenerationTasksPage(): JSX.Element {
           {selected ? (
             <Space direction="vertical" size="large" style={{ width: '100%' }}>
               <Descriptions column={1} bordered size="small">
-                <Descriptions.Item label="任务 ID">{selected.id}</Descriptions.Item>
-                <Descriptions.Item label="用户 ID">{selected.user_id}</Descriptions.Item>
+                <Descriptions.Item label="任务 ID">{renderTaskFilterLink(selected.id)}</Descriptions.Item>
+                <Descriptions.Item label="用户 ID">{renderUserFilterLink(selected.user_id)}</Descriptions.Item>
                 <Descriptions.Item label="模板">{selected.image_type_name ?? selected.image_type_id ?? '-'}</Descriptions.Item>
                 <Descriptions.Item label="扣费">{selected.diamonds_cost ?? 0}</Descriptions.Item>
                 <Descriptions.Item label="状态">{statusTag(selected.status)}</Descriptions.Item>
@@ -245,6 +396,7 @@ export function GenerationTasksPage(): JSX.Element {
                   </Space>
                 </Image.PreviewGroup>
               ) : null}
+              {renderResultActions(selected.result_actions)}
               {renderJsonPreview(selected.input_payload, '暂无输入参数')}
               {renderJsonPreview(selected.response_payload, '暂无响应参数')}
             </Space>

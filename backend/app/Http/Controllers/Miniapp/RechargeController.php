@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Miniapp;
 
 use App\Http\Controllers\Controller;
+use App\Models\PaymentOrder;
 use App\Models\RechargePackage;
 use App\Services\WechatPayService;
 use App\Support\ApiContract;
@@ -43,6 +44,33 @@ class RechargeController extends Controller
         $package = RechargePackage::query()->findOrFail($packageId);
 
         return $this->accepted($pay->createRechargePayment($request->user(), $package));
+    }
+
+    public function show(Request $request, PaymentOrder $paymentOrder): array
+    {
+        $order = $this->ownedOrder($request, $paymentOrder);
+
+        return $this->success(['order' => ApiContract::paymentOrder($order->load('rechargePackage'))]);
+    }
+
+    public function sync(Request $request, PaymentOrder $paymentOrder, WechatPayService $pay): array
+    {
+        $order = $this->ownedOrder($request, $paymentOrder);
+
+        if ($order->status === 'pending') {
+            $order = $pay->syncOrderStatus($order);
+        }
+
+        return $this->success(['order' => ApiContract::paymentOrder($order->load('rechargePackage'))]);
+    }
+
+    private function ownedOrder(Request $request, PaymentOrder $paymentOrder): PaymentOrder
+    {
+        if ((int) $paymentOrder->user_id !== (int) $request->user()->id) {
+            abort(404);
+        }
+
+        return $paymentOrder;
     }
 }
 

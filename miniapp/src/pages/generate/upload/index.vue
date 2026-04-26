@@ -28,6 +28,7 @@
           <text class="title-sm">{{ createText.templatePlaceholder }}</text>
           <text class="meta-text">{{ createText.templateHint }}</text>
         </view>
+        <text v-if="templateLoadError" class="error-text">{{ templateLoadError }}</text>
         <input v-model="imageTypeId" class="field-box" :placeholder="createText.templateIdPlaceholder" @blur="loadSelectedType" />
       </view>
 
@@ -44,6 +45,19 @@
           </view>
         </view>
         <text class="price-text">{{ createText.pricePrefix }} 💎 {{ totalCost }}</text>
+      </view>
+
+      <view class="card stack rule-card">
+        <view class="row-between">
+          <text class="title-sm">{{ createText.rulesTitle }}</text>
+          <text class="status-pill status-pill--warning">后端配置</text>
+        </view>
+        <template v-if="selectedType">
+          <text class="meta-text">{{ selectedType.description || selectedType.summary || createText.templateHint }}</text>
+          <text class="meta-text">单价 {{ unitCost }} {{ configStore.diamondUnit }}，当前数量 {{ generateCount }} 张</text>
+        </template>
+        <text v-else class="meta-text">{{ createText.selectedTemplateEmptyText }}</text>
+        <text class="meta-text">{{ createText.dailyLimitText }}</text>
       </view>
     </view>
 
@@ -74,6 +88,10 @@ const createText = computed(() => ({
   templateIdPlaceholder: configStore.config.create.template_id_placeholder,
   countLabel: configStore.config.create.count_label,
   pricePrefix: configStore.config.create.price_prefix,
+  rulesTitle: configStore.config.create.rules_title,
+  dailyLimitText: configStore.config.create.daily_limit_text,
+  selectedTemplateEmptyText: configStore.config.create.selected_template_empty_text,
+  templateLoadErrorText: configStore.config.create.template_load_error_text,
   submitText: configStore.config.create.submit_text,
   missingTemplateToast: configStore.config.create.missing_template_toast,
   missingUploadToast: configStore.config.create.missing_upload_toast
@@ -83,6 +101,7 @@ const selectedType = ref<ImageType | null>(null);
 const sourcePath = ref('');
 const uploadId = ref<string | null>(null);
 const loading = ref(false);
+const templateLoadError = ref('');
 const generateCounts = [1, 2, 4];
 const generateCount = ref(1);
 
@@ -148,13 +167,16 @@ async function applyRegenerateContext() {
 async function loadSelectedType() {
   if (!imageTypeId.value) {
     selectedType.value = null;
+    templateLoadError.value = '';
     return;
   }
 
   try {
     selectedType.value = await fetchImageType(imageTypeId.value);
-  } catch {
+    templateLoadError.value = '';
+  } catch (error) {
     selectedType.value = null;
+    templateLoadError.value = error instanceof Error ? error.message : createText.value.templateLoadErrorText;
   }
 }
 
@@ -289,5 +311,15 @@ function coercePayloadId(value: string): string | number {
   border-color: $brand-primary;
   background: rgba(108, 92, 231, 0.1);
   color: $brand-primary;
+}
+
+.rule-card {
+  margin-bottom: 16rpx;
+}
+
+.error-text {
+  color: $brand-danger;
+  font-size: 24rpx;
+  line-height: 36rpx;
 }
 </style>

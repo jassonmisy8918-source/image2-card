@@ -7,11 +7,11 @@
 
     <view class="card stack">
       <template v-if="infoLoading">
-        <text class="meta-text">邀请资料加载中...</text>
+        <text class="meta-text">{{ configStore.config.invite.info_loading_text }}</text>
       </template>
       <view v-else-if="infoError" class="stack">
         <EmptyState :text="infoError" />
-        <button class="secondary-button" @tap="loadInviteInfo">重新加载邀请资料</button>
+        <button class="secondary-button" @tap="loadInviteInfo">{{ configStore.config.invite.reload_info_text }}</button>
       </view>
       <template v-else>
         <text class="meta-text">{{ configStore.config.invite.code_label }}</text>
@@ -19,6 +19,15 @@
         <button class="primary-button" :disabled="!hasInviteCode" @tap="copyInviteCode">
           {{ configStore.config.invite.copy_button_text }}
         </button>
+        <view class="invite-action-grid">
+          <button class="secondary-button compact-action" :disabled="!hasInviteCode" open-type="share" @tap="markShareIntent">
+            {{ configStore.config.invite.share_button_text }}
+          </button>
+          <button class="secondary-button compact-action" :disabled="!hasInviteCode" @tap="copyInviteLink">
+            {{ configStore.config.invite.copy_link_text }}
+          </button>
+        </view>
+        <text class="meta-text">{{ configStore.config.invite.bind_hint_text }}</text>
       </template>
     </view>
 
@@ -55,6 +64,7 @@
 
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue';
+import { onShareAppMessage } from '@dcloudio/uni-app';
 
 import { fetchInviteInfo, fetchInviteRewardRecords } from '@/api';
 import EmptyState from '@/components/EmptyState.vue';
@@ -69,9 +79,17 @@ const infoError = ref('');
 const loading = ref(true);
 const recordsError = ref('');
 
-const inviteCode = computed(() => inviteInfo.value.inviteCode || '-');
+const inviteCode = computed(() => inviteInfo.value.inviteCode || configStore.config.invite.no_code_text);
 const hasInviteCode = computed(() => Boolean(inviteInfo.value.inviteCode));
 const inviteCount = computed(() => inviteInfo.value.inviteCount ?? 0);
+const inviteSharePath = computed(() =>
+  hasInviteCode.value ? `/pages/auth/login/index?inviteCode=${encodeURIComponent(inviteInfo.value.inviteCode ?? '')}` : '/pages/home/index'
+);
+const inviteShareText = computed(() =>
+  hasInviteCode.value
+    ? `我在 AI 绘图生成图片，邀请码 ${inviteInfo.value.inviteCode}，打开小程序登录后即可绑定。`
+    : '我在 AI 绘图生成图片，打开小程序一起创作。'
+);
 const inviteRules = computed(() => {
   const backendRules = inviteInfo.value.rules?.filter((rule) => rule.trim().length > 0) ?? [];
   if (backendRules.length) {
@@ -95,6 +113,11 @@ onMounted(async () => {
   await Promise.all([loadInviteInfo(), loadRecords()]);
 });
 
+onShareAppMessage(() => ({
+  title: hasInviteCode.value ? `邀请码 ${inviteInfo.value.inviteCode}` : configStore.config.invite.title,
+  path: inviteSharePath.value
+}));
+
 async function loadInviteInfo() {
   infoLoading.value = true;
   infoError.value = '';
@@ -102,7 +125,7 @@ async function loadInviteInfo() {
     inviteInfo.value = await fetchInviteInfo();
   } catch (error) {
     inviteInfo.value = {};
-    infoError.value = error instanceof Error ? error.message : '邀请资料加载失败';
+    infoError.value = error instanceof Error ? error.message : configStore.config.invite.info_error_text;
   } finally {
     infoLoading.value = false;
   }
@@ -123,15 +146,38 @@ async function loadRecords() {
 }
 
 function copyInviteCode() {
-  if (!inviteCode.value || inviteCode.value === '-') {
-    uni.showToast({ title: '暂无邀请码', icon: 'none' });
+  if (!hasInviteCode.value) {
+    uni.showToast({ title: configStore.config.invite.no_code_text, icon: 'none' });
     return;
   }
 
   uni.setClipboardData({
     data: inviteCode.value,
     success: () => {
-      uni.showToast({ title: '邀请码已复制', icon: 'success' });
+      uni.showToast({ title: configStore.config.invite.copy_success_text, icon: 'success' });
+    }
+  });
+}
+
+function markShareIntent() {
+  if (!hasInviteCode.value) {
+    uni.showToast({ title: configStore.config.invite.no_code_text, icon: 'none' });
+  }
+}
+
+function copyInviteLink() {
+  if (!hasInviteCode.value) {
+    uni.showToast({ title: configStore.config.invite.no_code_text, icon: 'none' });
+    return;
+  }
+
+  uni.setClipboardData({
+    data: inviteShareText.value,
+    success: () => {
+      uni.showToast({ title: configStore.config.invite.copy_link_success_text, icon: 'success' });
+    },
+    fail: () => {
+      uni.showToast({ title: '复制失败，请稍后重试', icon: 'none' });
     }
   });
 }
@@ -159,5 +205,17 @@ function rewardAmount(item: RewardRecord): number {
   color: $brand-primary;
   font-weight: 700;
   letter-spacing: 4rpx;
+}
+
+.invite-action-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16rpx;
+}
+
+.compact-action {
+  min-height: 72rpx;
+  border-radius: 20rpx;
+  font-size: 24rpx;
 }
 </style>

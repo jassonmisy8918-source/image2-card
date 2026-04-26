@@ -28,6 +28,11 @@ class User extends BaseModel
         return $this->hasMany(DiamondLedger::class);
     }
 
+    public function supportTickets(): HasMany
+    {
+        return $this->hasMany(SupportTicket::class);
+    }
+
     public function accessTokens(): HasMany
     {
         return $this->hasMany(UserAccessToken::class);

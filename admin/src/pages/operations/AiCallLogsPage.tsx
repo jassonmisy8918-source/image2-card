@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 
 import { Button, Descriptions, Drawer, Form, Input, Select, Space, Table, message } from 'antd';
+import { useSearchParams } from 'react-router-dom';
 
 import { getApiErrorMessage } from '@/api/http';
 import { exportAiCallLogs, fetchAiCallLog, fetchAiCallLogs } from '@/api/operations';
@@ -14,11 +15,15 @@ import {
   createEmptyPage,
   downloadBlob,
   formatDate,
+  getListQueryFromSearchParams,
+  renderFilterLink,
   renderJsonPreview,
+  renderTaskFilterLink,
   statusTag
 } from './tableHelpers';
 
 export function AiCallLogsPage(): JSX.Element {
+  const [searchParams] = useSearchParams();
   const [form] = Form.useForm<AdminListQuery>();
   const [page, setPage] = useState<PaginatedData<AdminAiCallLog>>(createEmptyPage());
   const [loading, setLoading] = useState(false);
@@ -28,10 +33,14 @@ export function AiCallLogsPage(): JSX.Element {
 
   const getFilters = (): AdminListQuery => form.getFieldsValue();
 
-  const load = async (nextPage = 1, nextPageSize = page.per_page): Promise<void> => {
+  const load = async (
+    nextPage = 1,
+    nextPageSize = page.per_page,
+    filters: AdminListQuery = getFilters()
+  ): Promise<void> => {
     setLoading(true);
     try {
-      setPage(await fetchAiCallLogs({ ...getFilters(), page: nextPage, per_page: nextPageSize }));
+      setPage(await fetchAiCallLogs({ ...filters, page: nextPage, per_page: nextPageSize }));
     } catch (error) {
       message.error(getApiErrorMessage(error, '加载 AI 调用日志失败'));
     } finally {
@@ -40,8 +49,10 @@ export function AiCallLogsPage(): JSX.Element {
   };
 
   useEffect(() => {
-    void load();
-  }, []);
+    const query = getListQueryFromSearchParams(searchParams);
+    form.setFieldsValue(query);
+    void load(Number(query.page ?? 1), Number(query.per_page ?? page.per_page), query);
+  }, [searchParams]);
 
   const resetFilters = (): void => {
     form.resetFields();
@@ -134,8 +145,12 @@ export function AiCallLogsPage(): JSX.Element {
           }}
           columns={[
             { title: 'ID', dataIndex: 'id', width: 90 },
-            { title: '请求 ID', dataIndex: 'request_id', render: (value) => value ?? '-' },
-            { title: '任务', dataIndex: 'generation_task_id', render: (value) => value ?? '-' },
+            {
+              title: '请求 ID',
+              dataIndex: 'request_id',
+              render: (value) => renderFilterLink(value, '/operations/ai-call-logs', { keyword: value })
+            },
+            { title: '任务', dataIndex: 'generation_task_id', render: (value) => renderTaskFilterLink(value) },
             { title: 'Provider', dataIndex: 'provider_name', render: (value, record) => value ?? record.ai_provider_config_id ?? '-' },
             { title: '模型', dataIndex: 'model', render: (value) => value ?? '-' },
             { title: '耗时', dataIndex: 'latency_ms', render: (value) => (value ? `${value} ms` : '-') },
@@ -177,8 +192,10 @@ export function AiCallLogsPage(): JSX.Element {
             <Space direction="vertical" size="large" style={{ width: '100%' }}>
               <Descriptions column={1} bordered size="small">
                 <Descriptions.Item label="日志 ID">{selected.id}</Descriptions.Item>
-                <Descriptions.Item label="请求 ID">{selected.request_id ?? '-'}</Descriptions.Item>
-                <Descriptions.Item label="任务 ID">{selected.generation_task_id ?? '-'}</Descriptions.Item>
+                <Descriptions.Item label="请求 ID">
+                  {renderFilterLink(selected.request_id, '/operations/ai-call-logs', { keyword: selected.request_id ?? undefined })}
+                </Descriptions.Item>
+                <Descriptions.Item label="任务 ID">{renderTaskFilterLink(selected.generation_task_id)}</Descriptions.Item>
                 <Descriptions.Item label="Provider">{selected.provider_name ?? selected.ai_provider_config_id ?? '-'}</Descriptions.Item>
                 <Descriptions.Item label="模型">{selected.model ?? '-'}</Descriptions.Item>
                 <Descriptions.Item label="接口路径">{selected.endpoint_path ?? '-'}</Descriptions.Item>

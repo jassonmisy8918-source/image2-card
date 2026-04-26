@@ -1,8 +1,10 @@
 {
-  "total_turns": 48,
-  "session_turns": 48,
-  "last_activity": "2026-04-24T09:51:00.700Z",
+  "total_turns": 113,
+  "session_turns": 113,
+  "last_activity": "2026-04-25T12:12:57.164Z",
   "session_input_tokens": 0,
   "session_output_tokens": 0,
-  "session_total_tokens": 0
+  "session_total_tokens": 0,
+  "five_hour_limit_pct": 0,
+  "weekly_limit_pct": 0
 }

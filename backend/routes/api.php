@@ -5,10 +5,12 @@ declare(strict_types=1);
 use App\Http\Controllers\Admin\AdminAuthController;
 use App\Http\Controllers\Admin\AdminCatalogController;
 use App\Http\Controllers\Admin\AdminConfigController;
+use App\Http\Controllers\Admin\AdminHealthController;
 use App\Http\Controllers\Admin\AdminLedgerController;
 use App\Http\Controllers\Admin\AdminOperationController;
 use App\Http\Controllers\Admin\AdminOrderController;
 use App\Http\Controllers\Admin\AdminRewardRuleController;
+use App\Http\Controllers\Admin\AdminSupportTicketController;
 use App\Http\Controllers\Admin\AdminUserController;
 use App\Http\Controllers\WechatPayNotifyController;
 use App\Http\Controllers\Miniapp\AdRewardController;
@@ -18,6 +20,8 @@ use App\Http\Controllers\Miniapp\GenerationController;
 use App\Http\Controllers\Miniapp\InviteController;
 use App\Http\Controllers\Miniapp\MeController;
 use App\Http\Controllers\Miniapp\RechargeController;
+use App\Http\Controllers\Miniapp\RewardRuleController;
+use App\Http\Controllers\Miniapp\SupportTicketController;
 use App\Http\Controllers\Miniapp\UploadController;
 use App\Http\Controllers\Miniapp\WechatLoginController;
 use Illuminate\Support\Facades\Route;
@@ -37,6 +41,9 @@ Route::prefix('api')->group(static function (): void {
         Route::post('generations', [GenerationController::class, 'store']);
         Route::get('generations/{generationTask}', [GenerationController::class, 'show']);
         Route::post('generations/{generationTask}/retry', [GenerationController::class, 'retry']);
+        Route::post('generations/{generationTask}/cancel', [GenerationController::class, 'cancel']);
+        Route::post('generations/{generationTask}/actions', [GenerationController::class, 'recordAction']);
+        Route::delete('generations/{generationTask}', [GenerationController::class, 'destroy']);
 
         Route::get('me/balance', [MeController::class, 'balance']);
         Route::get('me/diamond-ledgers', [MeController::class, 'diamondLedgers']);
@@ -45,12 +52,20 @@ Route::prefix('api')->group(static function (): void {
         Route::get('me/recharge-records', [MeController::class, 'rechargeRecords']);
         Route::get('me/ad-reward-records', [MeController::class, 'adRewardRecords']);
         Route::get('me/invite-reward-records', [MeController::class, 'inviteRewardRecords']);
+        Route::get('support-tickets', [SupportTicketController::class, 'index']);
+        Route::post('support-tickets', [SupportTicketController::class, 'store']);
+        Route::get('support-tickets/{supportTicket}', [SupportTicketController::class, 'show']);
 
         Route::get('recharge/packages', [RechargeController::class, 'index']);
         Route::post('recharge/orders', [RechargeController::class, 'store']);
+        Route::get('recharge/orders/{paymentOrder}', [RechargeController::class, 'show']);
+        Route::post('recharge/orders/{paymentOrder}/sync', [RechargeController::class, 'sync']);
         Route::get('ad-rewards/profile', [AdRewardController::class, 'profile']);
         Route::post('ad-rewards/claim', [AdRewardController::class, 'claim']);
         Route::get('invite/info', [InviteController::class, 'info']);
+        Route::get('reward-rules', [RewardRuleController::class, 'index']);
+        Route::get('reward-rules/profile', [RewardRuleController::class, 'index']);
+        Route::get('reward-rules/{type}', [RewardRuleController::class, 'show']);
     });
 });
 
@@ -60,6 +75,7 @@ Route::prefix('admin')->group(static function (): void {
     Route::middleware('admin.auth')->group(static function (): void {
         Route::get('me', [AdminAuthController::class, 'me']);
         Route::post('logout', [AdminAuthController::class, 'logout']);
+        Route::get('system/health', [AdminHealthController::class, 'show']);
 
         Route::get('categories', [AdminCatalogController::class, 'categories']);
         Route::post('categories', [AdminCatalogController::class, 'storeCategory']);
@@ -101,8 +117,10 @@ Route::prefix('admin')->group(static function (): void {
         Route::post('configs/wechat-pay/download-certificate', [AdminConfigController::class, 'downloadWechatPayCertificate']);
         Route::get('generation-tasks', [AdminOperationController::class, 'generationTasks']);
         Route::get('generation-tasks/export', [AdminOperationController::class, 'exportGenerationTasks']);
+        Route::post('generation-tasks/cancel/batch', [AdminOperationController::class, 'batchCancelGenerationTasks']);
         Route::get('generation-tasks/{generationTask}', [AdminOperationController::class, 'generationTask']);
         Route::post('generation-tasks/{generationTask}/retry', [AdminOperationController::class, 'retryGenerationTask']);
+        Route::post('generation-tasks/{generationTask}/cancel', [AdminOperationController::class, 'cancelGenerationTask']);
         Route::post('generation-tasks/{generationTask}/refund', [AdminOperationController::class, 'refundGenerationTask']);
         Route::get('reward-records', [AdminOperationController::class, 'rewardRecords']);
         Route::get('reward-records/export', [AdminOperationController::class, 'exportRewardRecords']);
@@ -111,11 +129,17 @@ Route::prefix('admin')->group(static function (): void {
         Route::get('ai-call-logs/{aiCallLog}', [AdminOperationController::class, 'aiCallLog']);
         Route::get('admin-operation-logs', [AdminOperationController::class, 'adminOperationLogs']);
         Route::get('admin-operation-logs/export', [AdminOperationController::class, 'exportAdminOperationLogs']);
+        Route::get('admin-operation-logs/{adminOperationLog}', [AdminOperationController::class, 'adminOperationLog']);
+        Route::get('support-tickets', [AdminSupportTicketController::class, 'index']);
+        Route::get('support-tickets/{supportTicket}', [AdminSupportTicketController::class, 'show']);
+        Route::put('support-tickets/{supportTicket}', [AdminSupportTicketController::class, 'update']);
         Route::get('diamond-ledgers', [AdminLedgerController::class, 'index']);
         Route::get('diamond-ledgers/export', [AdminLedgerController::class, 'export']);
         Route::get('users', [AdminUserController::class, 'index']);
         Route::get('users/export', [AdminUserController::class, 'export']);
+        Route::post('users/status/batch', [AdminUserController::class, 'batchUpdateStatus']);
         Route::get('users/{user}', [AdminUserController::class, 'show']);
+        Route::put('users/{user}/status', [AdminUserController::class, 'updateStatus']);
         Route::post('users/{user}/diamonds/adjust', [AdminUserController::class, 'adjustDiamonds']);
     });
 });

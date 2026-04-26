@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 
 import { Button, Descriptions, Drawer, Form, Input, Select, Space, Table, message } from 'antd';
+import { useSearchParams } from 'react-router-dom';
 
 import { getApiErrorMessage } from '@/api/http';
 import { exportRewardRecords, fetchRewardRecords } from '@/api/operations';
@@ -14,11 +15,15 @@ import {
   createEmptyPage,
   downloadBlob,
   formatDate,
+  getListQueryFromSearchParams,
+  renderSourceFilterLink,
+  renderUserFilterLink,
   statusTag,
   typeTag
 } from './tableHelpers';
 
 export function RewardRecordsPage(): JSX.Element {
+  const [searchParams] = useSearchParams();
   const [form] = Form.useForm<AdminListQuery>();
   const [page, setPage] = useState<PaginatedData<AdminRewardRecord>>(createEmptyPage());
   const [loading, setLoading] = useState(false);
@@ -27,10 +32,14 @@ export function RewardRecordsPage(): JSX.Element {
 
   const getFilters = (): AdminListQuery => form.getFieldsValue();
 
-  const load = async (nextPage = 1, nextPageSize = page.per_page): Promise<void> => {
+  const load = async (
+    nextPage = 1,
+    nextPageSize = page.per_page,
+    filters: AdminListQuery = getFilters()
+  ): Promise<void> => {
     setLoading(true);
     try {
-      setPage(await fetchRewardRecords({ ...getFilters(), page: nextPage, per_page: nextPageSize }));
+      setPage(await fetchRewardRecords({ ...filters, page: nextPage, per_page: nextPageSize }));
     } catch (error) {
       message.error(getApiErrorMessage(error, '加载奖励记录失败'));
     } finally {
@@ -39,8 +48,10 @@ export function RewardRecordsPage(): JSX.Element {
   };
 
   useEffect(() => {
-    void load();
-  }, []);
+    const query = getListQueryFromSearchParams(searchParams);
+    form.setFieldsValue(query);
+    void load(Number(query.page ?? 1), Number(query.per_page ?? page.per_page), query);
+  }, [searchParams]);
 
   const resetFilters = (): void => {
     form.resetFields();
@@ -112,6 +123,9 @@ export function RewardRecordsPage(): JSX.Element {
               ]}
             />
           </Form.Item>
+          <Form.Item name="source_id" label="来源 ID">
+            <Input allowClear style={{ width: 120 }} />
+          </Form.Item>
           <Form.Item name="date_from" label="开始日期">
             <Input allowClear placeholder="YYYY-MM-DD" style={{ width: 140 }} />
           </Form.Item>
@@ -142,11 +156,16 @@ export function RewardRecordsPage(): JSX.Element {
           }}
           columns={[
             { title: 'ID', dataIndex: 'id', width: 90 },
-            { title: '用户', dataIndex: 'user_id' },
+            { title: '用户', dataIndex: 'user_id', render: (value) => renderUserFilterLink(value) },
             { title: '类型', dataIndex: 'type', render: (value) => typeTag(value) },
             { title: '钻石', dataIndex: 'diamonds' },
             { title: '状态', dataIndex: 'status', render: (value) => statusTag(value) },
-            { title: '来源', dataIndex: 'source_type', render: (value) => value ?? '-' },
+            { title: '来源', dataIndex: 'source_type', render: (value) => (value ? typeTag(value) : '-') },
+            {
+              title: '来源 ID',
+              dataIndex: 'source_id',
+              render: (value, record) => renderSourceFilterLink(record.source_type, value)
+            },
             { title: '失败原因', dataIndex: 'failure_reason', ellipsis: true },
             { title: '时间', dataIndex: 'created_at', render: formatDate },
             {
@@ -175,12 +194,12 @@ export function RewardRecordsPage(): JSX.Element {
           {selected ? (
             <Descriptions column={1} bordered size="small">
               <Descriptions.Item label="奖励 ID">{selected.id}</Descriptions.Item>
-              <Descriptions.Item label="用户 ID">{selected.user_id}</Descriptions.Item>
+              <Descriptions.Item label="用户 ID">{renderUserFilterLink(selected.user_id)}</Descriptions.Item>
               <Descriptions.Item label="类型">{typeTag(selected.type)}</Descriptions.Item>
               <Descriptions.Item label="钻石">{selected.diamonds}</Descriptions.Item>
               <Descriptions.Item label="状态">{statusTag(selected.status)}</Descriptions.Item>
               <Descriptions.Item label="来源">{selected.source_type ? typeTag(selected.source_type) : '-'}</Descriptions.Item>
-              <Descriptions.Item label="来源 ID">{selected.source_id ?? '-'}</Descriptions.Item>
+              <Descriptions.Item label="来源 ID">{renderSourceFilterLink(selected.source_type, selected.source_id)}</Descriptions.Item>
               <Descriptions.Item label="失败原因">{selected.failure_reason ?? '-'}</Descriptions.Item>
               <Descriptions.Item label="发放时间">{formatDate(selected.granted_at)}</Descriptions.Item>
               <Descriptions.Item label="时间">{formatDate(selected.created_at)}</Descriptions.Item>

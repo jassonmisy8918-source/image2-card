@@ -5,10 +5,51 @@
       <text class="page-subtitle">{{ configStore.config.reward.ad_subtitle }}</text>
     </view>
 
+    <view class="section card stack">
+      <view class="row-between">
+        <text class="title-sm">{{ configStore.config.reward.progress_title }}</text>
+        <button class="secondary-button compact-button" :disabled="profileLoading || recordsLoading" @tap="refreshProgress">
+          {{ profileLoading || recordsLoading ? '刷新中...' : '刷新进度' }}
+        </button>
+      </view>
+      <view class="progress-grid">
+        <view class="progress-item">
+          <text class="progress-value">{{ todayClaimed }}</text>
+          <text class="meta-text">{{ configStore.config.reward.claimed_label }}</text>
+        </view>
+        <view class="progress-item">
+          <text class="progress-value">{{ remainingText }}</text>
+          <text class="meta-text">{{ configStore.config.reward.remaining_label }}</text>
+        </view>
+        <view class="progress-item">
+          <text class="progress-value">{{ rewardDiamonds || '-' }}</text>
+          <text class="meta-text">{{ configStore.config.reward.per_reward_label }}</text>
+        </view>
+      </view>
+      <view class="latest-record">
+        <view class="row-between">
+          <text class="meta-text">{{ configStore.config.reward.latest_record_title }}</text>
+          <text v-if="latestRecord" :class="['status-pill', rewardStatusClass(latestRecord.status)]">
+            {{ rewardStatusText(latestRecord.status) }}
+          </text>
+        </view>
+        <template v-if="recordsLoading">
+          <text class="meta-text">{{ configStore.config.records.loading_text }}</text>
+        </template>
+        <template v-else-if="latestRecord">
+          <text class="title-sm">{{ latestRecord.title || '广告奖励' }}</text>
+          <text class="meta-text">
+            +{{ rewardAmount(latestRecord) }} {{ configStore.diamondUnit }} · {{ latestRecord.createdAt ?? '-' }}
+          </text>
+        </template>
+        <text v-else class="meta-text">{{ configStore.config.reward.no_record_text }}</text>
+      </view>
+    </view>
+
     <view class="card video-card">
       <view class="video-icon">▶</view>
       <text class="title-sm">{{ configStore.config.reward.video_title }}</text>
-      <text v-if="profileLoading" class="meta-text">广告奖励资料加载中...</text>
+      <text v-if="profileLoading" class="meta-text">{{ configStore.config.reward.profile_loading_text }}</text>
       <text v-else-if="profileError" class="error-text">{{ profileError }}</text>
       <text v-else class="meta-text">
         今日已领取 {{ todayClaimed }}/{{ dailyLimit || '不限' }} 次，每次奖励 {{ rewardDiamonds }} {{ configStore.diamondUnit }}
@@ -26,11 +67,11 @@
         <text class="status-pill status-pill--warning">{{ configStore.config.reward.backend_config_badge }}</text>
       </view>
       <template v-if="profileLoading">
-        <text class="meta-text">规则加载中...</text>
+        <text class="meta-text">{{ configStore.config.reward.rules_loading_text }}</text>
       </template>
       <view v-else-if="profileError" class="stack">
         <EmptyState :text="profileError" />
-        <button class="secondary-button compact-button" @tap="loadProfile">重新加载规则</button>
+        <button class="secondary-button compact-button" @tap="loadProfile">{{ configStore.config.reward.rules_reload_text }}</button>
       </view>
       <template v-else>
         <text v-for="rule in adRules" :key="rule" class="meta-text">{{ rule }}</text>
@@ -90,6 +131,14 @@ const adUnitId = computed(() => profile.value?.adUnitId ?? '');
 const rewardDiamonds = computed(() => Number(profile.value?.rewardDiamonds ?? 0));
 const dailyLimit = computed(() => Number(profile.value?.dailyLimit ?? 0));
 const todayClaimed = computed(() => Number(profile.value?.todayClaimed ?? 0));
+const remainingText = computed(() => {
+  if (!profile.value || dailyLimit.value <= 0) {
+    return '不限';
+  }
+
+  return String(Math.max(dailyLimit.value - todayClaimed.value, 0));
+});
+const latestRecord = computed(() => items.value[0]);
 const adRules = computed(() => {
   const backendRules = profile.value?.rules?.filter((rule) => rule.trim().length > 0) ?? [];
   if (backendRules.length) {
@@ -123,18 +172,18 @@ const canWatch = computed(() => {
 });
 const disabledText = computed(() => {
   if (!profile.value && !profileError.value) {
-    return '广告奖励资料加载中';
+    return configStore.config.reward.profile_loading_text;
   }
   if (profileError.value) {
     return '请稍后重新进入页面';
   }
   if (!adUnitId.value) {
-    return '后台暂未配置广告位';
+    return configStore.config.reward.no_ad_unit_text;
   }
   if (dailyLimit.value > 0 && todayClaimed.value >= dailyLimit.value) {
-    return '今日奖励次数已用完';
+    return configStore.config.reward.daily_limit_reached_text;
   }
-  return '广告奖励暂未启用';
+  return configStore.config.reward.disabled_text;
 });
 
 onMounted(async () => {
@@ -149,7 +198,7 @@ async function loadProfile() {
     profile.value = await fetchAdRewardProfile();
   } catch (error) {
     profile.value = null;
-    profileError.value = error instanceof Error ? error.message : '广告奖励配置加载失败';
+    profileError.value = error instanceof Error ? error.message : configStore.config.reward.profile_error_text;
   } finally {
     profileLoading.value = false;
   }
@@ -166,6 +215,13 @@ async function loadRecords() {
     recordsError.value = error instanceof Error ? error.message : '奖励记录加载失败';
   } finally {
     recordsLoading.value = false;
+  }
+}
+
+async function refreshProgress() {
+  await Promise.all([loadProfile(), loadRecords()]);
+  if (!profileError.value && !recordsError.value) {
+    uni.showToast({ title: '进度已刷新', icon: 'success' });
   }
 }
 
@@ -226,6 +282,27 @@ async function watchAd() {
 function rewardAmount(item: RewardRecord): number {
   return Number(item.rewardDiamonds ?? item.diamonds ?? rewardDiamonds.value);
 }
+
+function rewardStatusText(status?: RewardRecord['status']): string {
+  const map: Record<string, string> = {
+    granted: '已到账',
+    pending: '处理中',
+    failed: '失败'
+  };
+
+  return status ? map[status] ?? status : '已记录';
+}
+
+function rewardStatusClass(status?: RewardRecord['status']): string {
+  if (status === 'failed') {
+    return 'status-pill--danger';
+  }
+  if (status === 'pending') {
+    return 'status-pill--warning';
+  }
+
+  return 'status-pill--success';
+}
 </script>
 
 <style scoped lang="scss">
@@ -238,6 +315,38 @@ function rewardAmount(item: RewardRecord): number {
   gap: 24rpx;
   margin-top: 32rpx;
   text-align: center;
+}
+
+.progress-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16rpx;
+}
+
+.progress-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8rpx;
+  min-height: 128rpx;
+  padding: 24rpx 16rpx;
+  border-radius: 16rpx;
+  background: rgba(108, 92, 231, 0.1);
+}
+
+.progress-value {
+  color: $brand-primary;
+  font-size: 40rpx;
+  font-weight: 700;
+  line-height: 52rpx;
+}
+
+.latest-record {
+  display: flex;
+  flex-direction: column;
+  gap: 16rpx;
+  padding-top: 16rpx;
+  border-top: 2rpx solid $border-color;
 }
 
 .video-icon {

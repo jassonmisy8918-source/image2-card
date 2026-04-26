@@ -30,17 +30,32 @@ export interface OrderRecord {
   amountCents?: number;
   diamonds: number;
   status: 'paid' | 'pending' | 'closed' | 'refunded' | string;
+  prepayId?: string | null;
+  transactionId?: string | null;
+  refundStatus?: string | null;
+  refundReason?: string | null;
+  paidAt?: string | null;
+  closedAt?: string | null;
+  refundRequestedAt?: string | null;
+  refundedAt?: string | null;
   createdAt?: string;
+  updatedAt?: string;
 }
 
 export interface RechargeRecord {
   id: string | number;
+  orderNo?: string;
   packageName?: string;
   title?: string;
   diamonds: number;
   amount?: number;
   amountCents?: number;
+  status?: 'paid' | 'pending' | 'closed' | 'refunded' | string;
+  paidAt?: string | null;
+  closedAt?: string | null;
+  refundedAt?: string | null;
   createdAt?: string;
+  updatedAt?: string;
 }
 
 export interface RewardRecord {

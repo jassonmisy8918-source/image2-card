@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 
-export type AppRouteGroupKey = 'overview' | 'catalog' | 'configs' | 'operations';
+export type AppRouteGroupKey = 'overview' | 'validation' | 'support' | 'catalog' | 'configs' | 'operations';
 
 export interface AppRouteDefinition {
   key: string;

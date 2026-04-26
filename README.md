@@ -45,6 +45,13 @@ cd admin && npm install && npm run dev
 cd miniapp && npm install && npm run dev:mp-weixin
 ```
 
+Static preflight without Docker or third-party credentials:
+
+```powershell
+.\scripts\preflight-static.ps1
+.\scripts\preflight-static.ps1 -RunTypecheck
+```
+
 ## API Groups
 
 - Runtime health: `/` returns a non-secret backend summary; `/up` is the framework health probe.

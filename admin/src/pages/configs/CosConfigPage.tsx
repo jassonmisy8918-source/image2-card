@@ -7,6 +7,7 @@ import { getApiErrorMessage } from '@/api/http';
 import { PageCard } from '@/components/PageCard';
 import type { CosConfig, CosConfigPayload } from '@/types/config';
 
+import { ConfigValidationHint } from './ConfigValidationHint';
 import { normalizeOptionalString } from './formHelpers';
 
 export function CosConfigPage(): JSX.Element {
@@ -82,6 +83,7 @@ export function CosConfigPage(): JSX.Element {
       <Space direction="vertical" size="large" style={{ width: '100%' }}>
         {saveStatus ? <Alert type="success" showIcon message={saveStatus} /> : null}
         {saveError ? <Alert type="error" showIcon message={saveError} /> : null}
+        <ConfigValidationHint configName="腾讯 COS" serverCheckKey="cos" auditAction="SecretKey 状态、Bucket、Region 和上传目录变更" />
         {savedConfig ? (
           <Alert
             type="info"

@@ -177,7 +177,16 @@ class RewardService
         $rewardDiamonds = $config !== null ? $this->resolveAdRewardDiamonds($config) : 0;
         $dailyLimit = $config !== null ? (int) $config->daily_limit : 0;
 
-        return ApiContract::adRewardProfile($isEnabled, $adUnitId, $rewardDiamonds, $dailyLimit, $todayClaimed);
+        return ApiContract::adRewardProfile(
+            $isEnabled,
+            $adUnitId,
+            $rewardDiamonds,
+            $dailyLimit,
+            $todayClaimed,
+            $this->rewardRuleLines('ad', $rewardDiamonds, [
+                'daily_limit' => $dailyLimit,
+            ]),
+        );
     }
 
     public function grantFirstGenerationIfEligible(GenerationTask $task): ?array
@@ -217,6 +226,31 @@ class RewardService
         }
 
         return (int) $config->reward_diamonds;
+    }
+
+    private function rewardRuleLines(string $type, int $diamonds, array $context = []): array
+    {
+        if ($diamonds <= 0) {
+            return ['当前奖励未启用或未配置钻石数量。'];
+        }
+
+        $lines = match ($type) {
+            'ad' => ['完整观看一次激励视频后可领取 ' . $diamonds . ' 钻石。'],
+            'invite' => ['邀请新用户注册后可领取 ' . $diamonds . ' 钻石。'],
+            'registration' => ['新用户注册成功后可领取 ' . $diamonds . ' 钻石。'],
+            'first_generation' => ['首次成功生成图片后可领取 ' . $diamonds . ' 钻石。'],
+            'first_recharge' => ['首次充值成功后可领取 ' . $diamonds . ' 钻石。'],
+            default => ['奖励数量：' . $diamonds . ' 钻石。'],
+        };
+
+        $dailyLimit = isset($context['daily_limit']) && is_numeric($context['daily_limit'])
+            ? (int) $context['daily_limit']
+            : 0;
+        if ($dailyLimit > 0) {
+            $lines[] = '每日最多可领取 ' . $dailyLimit . ' 次。';
+        }
+
+        return $lines;
     }
 
     private function exceedsRuleLimits(RewardRule $rule, User $user, array $context): bool

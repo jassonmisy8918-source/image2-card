@@ -100,6 +100,60 @@ class GenerationService
         return $task;
     }
 
+    public function cancel(GenerationTask $task, string $reason = 'User cancelled.'): GenerationTask
+    {
+        if (! in_array($task->status, ['pending', 'queued'], true)) {
+            throw ValidationException::withMessages([
+                'task' => 'Only pending or queued generation tasks can be cancelled.',
+            ]);
+        }
+
+        return DB::transaction(function () use ($task, $reason): GenerationTask {
+            $lockedTask = GenerationTask::query()->lockForUpdate()->findOrFail($task->id);
+
+            if (! in_array($lockedTask->status, ['pending', 'queued'], true)) {
+                throw ValidationException::withMessages([
+                    'task' => 'Only pending or queued generation tasks can be cancelled.',
+                ]);
+            }
+
+            $lockedTask->loadMissing('user');
+            if ($lockedTask->refunded_at === null) {
+                $this->diamonds->credit(
+                    $lockedTask->user,
+                    (int) $lockedTask->diamonds_cost,
+                    'generation_refund',
+                    (int) $lockedTask->id,
+                    $reason,
+                );
+            }
+
+            $lockedTask->forceFill([
+                'status' => 'cancelled',
+                'failure_reason' => $reason,
+                'finished_at' => now(),
+                'refunded_at' => now(),
+            ])->save();
+
+            return $lockedTask;
+        });
+    }
+
+    public function deleteForUser(GenerationTask $task): void
+    {
+        if (in_array($task->status, ['pending', 'queued'], true)) {
+            $task = $this->cancel($task, 'User deleted pending generation task.');
+        }
+
+        if ($task->status === 'processing') {
+            throw ValidationException::withMessages([
+                'task' => 'Processing generation tasks cannot be deleted until they finish.',
+            ]);
+        }
+
+        $task->delete();
+    }
+
     private function resolveGenerateCount(array $payload): int
     {
         $inputParams = is_array($payload['input_params'] ?? null) ? $payload['input_params'] : [];
